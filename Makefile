@@ -1,78 +1,123 @@
 #* Variables
-SHELL := /usr/bin/env bash
-PYTHON := python
-OS := $(shell python -c "import sys; print(sys.platform)")
+# Every recipe runs through Poetry (>= 2.2), so the same commands work on Linux, macOS and
+# Windows (Git Bash / MSYS make). Override POETRY to use another launcher, e.g.
+#   make test POETRY="uvx --from poetry poetry"
+POETRY ?= poetry
+RUN := $(POETRY) run
+export MPLBACKEND ?= Agg
 
-ifeq ($(OS),win32)
-	PYTHONPATH := $(shell python -c "import os; print(os.getcwd())")
-    TEST_COMMAND := set PYTHONPATH=$(PYTHONPATH) && poetry run pytest -c pyproject.toml --cov-report=polyharmonics --cov=hooks tests/
-else
-	PYTHONPATH := `pwd`
-    TEST_COMMAND := PYTHONPATH=$(PYTHONPATH) poetry run pytest -c pyproject.toml --cov-report=html --cov=polyharmonics tests/
-endif
+.DEFAULT_GOAL := help
 
+.PHONY: help
+help:
+	@echo "Targets:"
+	@echo "  install             Install the package, the [cli] extra and the dev tools"
+	@echo "  pre-commit-install  Install the git pre-commit hooks"
+	@echo "  formatting          Format and auto-fix the code with ruff"
+	@echo "  check-codestyle     Check formatting and lint rules with ruff (no changes)"
+	@echo "  lint                ruff + mypy + bandit"
+	@echo "  typecheck           Static type check with mypy"
+	@echo "  security            Security scan with bandit"
+	@echo "  test                Run the tests and doctests with coverage"
+	@echo "  coverage-html       Run the tests and write an HTML coverage report to htmlcov/"
+	@echo "  check               Everything CI runs: lint + test"
+	@echo "  build               Build the sdist and the wheel into dist/"
+	@echo "  lock                Update poetry.lock to the latest compatible versions"
+	@echo "  requirements        Regenerate requirements.txt from poetry.lock"
+	@echo "  cleanup             Remove caches and build artifacts"
 
 #* Installation
 .PHONY: install
 install:
-	poetry lock -n && poetry export --without-hashes > requirements.txt
-	poetry install -n
+	$(POETRY) install --all-extras --with dev
+
 .PHONY: pre-commit-install
 pre-commit-install:
-	poetry run pre-commit install
+	$(RUN) pre-commit install
+
+.PHONY: lock
+lock:
+	$(POETRY) lock --regenerate
+	$(MAKE) requirements
+
+# Needs poetry-plugin-export, declared in [tool.poetry.requires-plugins] (Poetry installs it
+# automatically for this project).
+.PHONY: requirements
+requirements:
+	$(POETRY) export --without-hashes --extras cli --output requirements.txt
 
 #* Formatters
 .PHONY: polish-codestyle
 polish-codestyle:
-	poetry run ruff format --config pyproject.toml .
-	poetry run ruff check --fix --config pyproject.toml .
+	$(RUN) ruff format .
+	$(RUN) ruff check --fix .
 
 .PHONY: formatting
 formatting: polish-codestyle
 
-#* Linting
-.PHONY: test
-test:
-	$(TEST_COMMAND)
-	poetry run coverage-badge -o assets/images/coverage.svg -f
-
-.PHONY: check-codestyle
-check-codestyle:
-	poetry run ruff format --check --config pyproject.toml .
-	poetry run ruff check --config pyproject.toml .
-
-
-
-.PHONY: lint
-lint: test check-codestyle 
-
 .PHONY: lint-fix
 lint-fix: polish-codestyle
+
+#* Linting
+.PHONY: check-codestyle
+check-codestyle:
+	$(RUN) ruff format --check .
+	$(RUN) ruff check .
+
+.PHONY: typecheck
+typecheck:
+	$(RUN) mypy
+
+.PHONY: security
+security:
+	$(RUN) bandit -c pyproject.toml -r polyharmonics
+
+.PHONY: lint
+lint: check-codestyle typecheck security
+
+#* Tests
+# testpaths, doctests and coverage settings live in pyproject.toml.
+.PHONY: test
+test:
+	$(RUN) pytest --cov --cov-report=term-missing
+
+.PHONY: coverage-html
+coverage-html:
+	$(RUN) pytest --cov --cov-report=html
+
+.PHONY: check
+check: lint test
+
+#* Build
+.PHONY: build
+build: build-remove
+	$(POETRY) build
 
 #* Cleaning
 .PHONY: pycache-remove
 pycache-remove:
-	find . | grep -E "(__pycache__|\.pyc|\.pyo$$)" | xargs rm -rf
+	find . -type d -name "__pycache__" -prune -exec rm -rf {} +
+	find . -type f -name "*.py[co]" -delete
 
 .PHONY: dsstore-remove
 dsstore-remove:
-	find . | grep -E ".DS_Store" | xargs rm -rf
+	find . -name ".DS_Store" -delete
 
 .PHONY: mypycache-remove
 mypycache-remove:
-	find . | grep -E ".mypy_cache" | xargs rm -rf
+	rm -rf .mypy_cache
 
 .PHONY: ipynbcheckpoints-remove
 ipynbcheckpoints-remove:
-	find . | grep -E ".ipynb_checkpoints" | xargs rm -rf
+	find . -type d -name ".ipynb_checkpoints" -prune -exec rm -rf {} +
 
 .PHONY: pytestcache-remove
 pytestcache-remove:
-	find . | grep -E ".pytest_cache" | xargs rm -rf
+	rm -rf .pytest_cache .ruff_cache .hypothesis .coverage htmlcov coverage.xml
 
 .PHONY: build-remove
 build-remove:
-	rm -rf build/
+	rm -rf build/ dist/
 
 .PHONY: cleanup
-cleanup: pycache-remove dsstore-remove mypycache-remove ipynbcheckpoints-remove pytestcache-remove
+cleanup: pycache-remove dsstore-remove mypycache-remove ipynbcheckpoints-remove pytestcache-remove build-remove

@@ -1,90 +1,106 @@
-from math import cos as cosine
-from typing import List
+"""Legendre polynomials ``P_n``.
+
+The public entry point is :func:`legendre`. The functions ``legendre_def``,
+``legendre_rec`` and ``legendre_exp`` implement the different symbolic methods compared
+by ``polyharmonics benchmark legendre``.
+"""
+
+from __future__ import annotations
+
+import threading
+from typing import List, SupportsIndex, overload
 
 import numpy as np
-from sympy import Expr, Rational, cos, diff, expand, factorial, floor, symbols
+from numpy.typing import ArrayLike, NDArray
+from sympy import Expr, Integer, Rational, cos, diff, expand, factorial, symbols
 
-x, t, k, th = symbols("x t k θ")
+from . import _numeric
+from ._lambdify import evaluate
+from ._validation import as_degree, as_points
+from .symbols import th, x
+
+__all__ = ["legendre", "legendre_def", "legendre_rec", "legendre_exp", "legendre_store"]
+
+t = symbols("t")
 gen_Legendre: Expr = (1 - 2 * x * t + t**2) ** Rational(-1, 2)
+
+_EXPAND = dict(
+    deep=True,
+    mul=True,
+    multinomial=False,
+    power_exp=False,
+    power_base=False,
+    log=False,
+)
 
 
 class LegendreStore:
+    """Cache of intermediate results of the symbolic methods (thread-safe)."""
+
     def __init__(self):
+        self.lock = threading.RLock()
         self.reset()
 
-    def reset(self, definition=True, recursion=True):
-        # Stores differentiation of the generating function when using def
-        if definition:
-            self.definition: List[Expr] = [
-                (1 - 2 * x * t + t**2) ** Rational(-1, 2),
-                -Rational(1, 2)
-                * (2 * t - 2 * x)
-                * (1 - 2 * x * t + t**2) ** Rational(-3, 2),
-            ]
-
-        # Stores the Legendre polynomials when using recursion
-        if recursion:
-            self.recursion: List[Expr] = [x**0, x**1]
+    def reset(self, definition: bool = True, recursion: bool = True) -> None:
+        with self.lock:
+            # Derivatives of the generating function (``legendre_def``)
+            if definition:
+                self.definition: List[Expr] = [
+                    gen_Legendre,
+                    -Rational(1, 2)
+                    * (2 * t - 2 * x)
+                    * (1 - 2 * x * t + t**2) ** Rational(-3, 2),
+                ]
+            # Legendre polynomials obtained by recursion (``legendre_rec``)
+            if recursion:
+                self.recursion: List[Expr] = [x**0, x**1]
 
 
 legendre_store = LegendreStore()
 
 
-def legendre_def(n: int, eval: int | float | np.ndarray | None = None, store: bool = True):
+def _evaluate(pol: Expr, eval):
+    """Numeric evaluation of a symbolic polynomial (used by the benchmarked methods)."""
+    return evaluate(pol, (x,), eval)
+
+
+def _low_degree(n: int, eval):
     if n == 0:
-        return (
-            x**0
-            if eval is None
-            else (1.0 if isinstance(eval, (int, float)) else np.ones_like(eval))
-        )
-    elif n == 1:
-        return x**1 if eval is None else eval
-    else:
-        pol: Expr
-        if store:
+        if eval is None:
+            return Integer(1)
+        return 1.0 if np.ndim(eval) == 0 else np.ones_like(eval, dtype=float)
+    if eval is None:
+        return x
+    return float(eval) if np.ndim(eval) == 0 else np.array(eval, dtype=float)
+
+
+def legendre_def(n: int, eval: ArrayLike | None = None, store: bool = True):
+    """``P_n`` from the n-th derivative of the generating function at ``t = 0``."""
+    if n <= 1:
+        return _low_degree(n, eval)
+    if store:
+        with legendre_store.lock:
             for i in range(len(legendre_store.definition), n + 1):
                 legendre_store.definition.append(
                     diff(legendre_store.definition[i - 1], t, 1)
                 )
-            pol = expand(
-                (1 / factorial(n)) * legendre_store.definition[n].subs(t, 0),
-                deep=True,
-                mul=True,
-                multinomial=False,
-                power_exp=False,
-                power_base=False,
-                log=False,
-            )
-        else:
-            pol = expand(
-                (1 / factorial(n)) * diff(gen_Legendre, t, n).subs(t, 0),
-                deep=True,
-                mul=True,
-                multinomial=False,
-                power_exp=False,
-                power_base=False,
-                log=False,
-            )
-    if eval is None:
-        return pol
+            derivative = legendre_store.definition[n]
     else:
-        if isinstance(eval, (int, float)):
-            return float(pol.subs(x, eval))
-        else:
-            return np.vectorize(lambda val: float(pol.subs(x, val)))(eval)
+        derivative = diff(gen_Legendre, t, n)
+    pol = expand((1 / factorial(n)) * derivative.subs(t, 0), **_EXPAND)
+    return pol if eval is None else _evaluate(pol, eval)
 
 
-def legendre_rec(n: int, eval: int | float | np.ndarray | None = None, store: bool = True):
-    if n == 0:
-        return (
-            x**0
-            if eval is None
-            else (1.0 if isinstance(eval, (int, float)) else np.ones_like(eval))
-        )
-    elif n == 1:
-        return x**1 if eval is None else eval
-    else:
-        if store:
+def legendre_rec(n: int, eval: ArrayLike | None = None, store: bool = True):
+    """``P_n`` from Bonnet's recursion ``n P_n = (2n-1) x P_{n-1} - (n-1) P_{n-2}``.
+
+    With ``store=False`` and ``eval`` given, the recursion is carried out directly on the
+    numbers, which is the numerically stable way to evaluate ``P_n``.
+    """
+    if n <= 1:
+        return _low_degree(n, eval)
+    if store:
+        with legendre_store.lock:
             for i in range(len(legendre_store.recursion), n + 1):
                 legendre_store.recursion.append(
                     expand(
@@ -93,116 +109,83 @@ def legendre_rec(n: int, eval: int | float | np.ndarray | None = None, store: bo
                             - (i - 1) * legendre_store.recursion[i - 2]
                         )
                         / i,
-                        deep=True,
-                        mul=True,
-                        multinomial=False,
-                        power_exp=False,
-                        power_base=False,
-                        log=False,
+                        **_EXPAND,
                     ),
                 )
-            if eval is None:
-                return legendre_store.recursion[n]
-            else:
-                if isinstance(eval, (int, float)):
-                    return float(legendre_store.recursion[n].subs(x, eval))
-                else:
-                    return np.vectorize(
-                        lambda val: float(legendre_store.recursion[n].subs(x, val))
-                    )(eval)
-        else:
-            prev_pol, curr_pol = (
-                (x**0, x**1)
-                if eval is None
-                else (legendre_rec(0, eval=eval), legendre_rec(1, eval=eval))
-            )
-            for i in range(2, n + 1):
-                prev_pol, curr_pol = (
-                    curr_pol,
-                    (
-                        expand(
-                            ((2 * i - 1) * x * curr_pol - (i - 1) * prev_pol) / i,
-                            deep=True,
-                            mul=True,
-                            multinomial=False,
-                            power_exp=False,
-                            power_base=False,
-                            log=False,
-                        )
-                        if eval is None
-                        else ((2 * i - 1) * eval * curr_pol - (i - 1) * prev_pol) / i
-                    ),
-                )
-            return curr_pol
+            pol = legendre_store.recursion[n]
+        return pol if eval is None else _evaluate(pol, eval)
+    if eval is not None:
+        values = _numeric.legendre_p(n, np.asarray(eval, dtype=float))
+        return float(values) if np.ndim(eval) == 0 else values
+    prev_pol, curr_pol = x**0, x**1
+    for i in range(2, n + 1):
+        prev_pol, curr_pol = (
+            curr_pol,
+            expand(((2 * i - 1) * x * curr_pol - (i - 1) * prev_pol) / i, **_EXPAND),
+        )
+    return curr_pol
 
 
-def legendre_exp(n: int, eval: int | float | np.ndarray | None = None):
-    pol = (
-        x * 0
-        if eval is None
-        else (0.0 if isinstance(eval, (int, float)) else np.zeros_like(eval))
-    )
-    for k in range(floor(n / 2) + 1):
-        sum: Expr = (
-            (1 if k % 2 == 0 else -1)
+def legendre_exp(n: int, eval: ArrayLike | None = None):
+    """``P_n`` from its explicit expression as a finite sum."""
+    pol: Expr = Integer(0)
+    for k in range(n // 2 + 1):
+        pol += (
+            (-1) ** k
             * factorial(2 * n - 2 * k)
             / (2**n * factorial(k) * factorial(n - k) * factorial(n - 2 * k))
             * x ** (n - 2 * k)
         )
-        if eval is None:
-            pol += sum
-        else:
-            if isinstance(eval, (int, float)):
-                pol += float(sum.subs(x, eval))
-            else:
-                pol += np.vectorize(lambda val: float(sum.subs(x, val)))(eval)
-    return pol
+    return pol if eval is None else _evaluate(pol, eval)
 
 
+@overload
+def legendre(n: SupportsIndex, *, polar: bool = ..., eval: None = ...) -> Expr: ...
+@overload
+def legendre(n: SupportsIndex, *, polar: bool = ..., eval: float) -> float: ...
+@overload
 def legendre(
-    n: int, polar: bool = False, eval: int | float | np.ndarray | None = None
-) -> Expr | float | np.ndarray:
+    n: SupportsIndex, *, polar: bool = ..., eval: ArrayLike
+) -> float | NDArray[np.float64]: ...
+def legendre(
+    n: SupportsIndex,
+    *,
+    polar: bool = False,
+    eval: ArrayLike | None = None,
+) -> Expr | float | NDArray[np.float64]:
     """
-    Calculate the analytical expression of the Legendre polynomial.
+    Legendre polynomial of degree ``n``.
 
     Args:
-        n (int): The degree of the Legendre polynomial.
-            Must be an integer greater than or equal to 0.
-        polar (bool): If True, the function is returned in polar coordinates.
-        eval (int, float, np.ndarray, None): The value(s) at which the polynomial is evaluated.
-            If None, the polynomial is returned as an expression.
-            Default is None.
+        n (int): The degree of the polynomial. An integer greater than or equal to 0.
+        polar (bool): Keyword-only. If True, use ``x = cos θ``: the expression is
+            returned in terms of ``θ`` and ``eval`` is interpreted as θ in radians.
+        eval (float, array-like, None): Keyword-only. The point(s) where the polynomial
+            is evaluated. If None (default) the symbolic expression is returned.
 
     Returns:
-        Expr: The Legendre polynomial of the given degree.
+        A sympy expression in ``x`` (or ``θ``) if ``eval`` is None, a ``float`` if
+        ``eval`` is a number, or a float ``numpy.ndarray`` with the shape of ``eval``.
+
+    Numeric evaluation uses Bonnet's recurrence in floating point, so it is accurate
+    and fast for any degree (it never evaluates the symbolic expression).
 
     Examples:
-        ... code:: python
-
-            >>> legendre(0)
-            1
-            >>> legendre(1)
-            x
-            >>> legendre(1, 0)
-            0
-    """  # noqa: E501
-    try:
-        n = int(n)
-    except ValueError:
-        raise TypeError("n must be an integer")
-    if n < 0:
-        raise ValueError("n must be greater than or equal to 0")
-
-    if eval is not None:
-        if not isinstance(eval, (int, float)):
-            try:
-                eval = np.asarray(eval, dtype=float)
-            except ValueError:
-                raise TypeError("eval must be a number, an ndarray, or None")
-
-    if eval is not None:
-        if polar:
-            eval = cosine(eval) if isinstance(eval, (int, float)) else np.cos(eval)
-        return legendre_rec(n, eval=eval)
-    else:
-        return legendre_exp(n).subs(x, cos(th)) if polar else legendre_exp(n)
+        >>> legendre(0)
+        1
+        >>> legendre(2)
+        3*x**2/2 - 1/2
+        >>> legendre(2, eval=0.5)
+        -0.125
+        >>> legendre(1, polar=True)
+        cos(θ)
+    """
+    n = as_degree(n)
+    if eval is None:
+        pol = legendre_exp(n)
+        return pol.subs(x, cos(th)) if polar else pol
+    points, is_scalar = as_points(eval, "eval")
+    if polar:
+        points = np.cos(points)
+    values = _numeric.legendre_p(n, points)
+    return float(values) if is_scalar else values

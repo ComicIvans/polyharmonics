@@ -1,11 +1,24 @@
 # Security
 
+## Supported Versions
+
+Only the latest release receives security fixes.
+
+| Version | Supported          |
+| ------- | ------------------ |
+| 0.9.x   | :white_check_mark: |
+| < 0.9   | :x:                |
+
+polyharmonics supports Python 3.11 and newer.
+
 ## 🔐 Reporting Security Issues
 
 > Do not open issues that might have security implications!
 > It is critical that security related issues are reported privately so we have time to address them before they become public knowledge.
 
-Vulnerabilities can be reported by emailing core members:
+Vulnerabilities can be reported privately through GitHub
+([Report a vulnerability](https://github.com/ComicIvans/polyharmonics/security/advisories/new),
+if private vulnerability reporting is enabled for the repository) or by emailing core members:
 
 - Iván Salido Cobo [isalidocobo@gmail.com](mailto:isalidocobo@gmail.com)
 

@@ -1,25 +1,47 @@
-# Release drafter configuration https://github.com/release-drafter/release-drafter#configuration
-# Emojis were chosen to match the https://gitmoji.carloscuesta.me/
+# Release drafter configuration: https://github.com/release-drafter/release-drafter
+# The draft version is resolved from the labels of the merged pull requests (see the
+# version-resolver categories below). When publishing the release, make sure the tag
+# (vX.Y.Z) matches `version` in pyproject.toml: the publish workflow checks it.
 
-name-template: "v$NEXT_PATCH_VERSION"
-tag-template: "v$NEXT_PATCH_VERSION"
+name-template: "v$RESOLVED_VERSION"
+tag-template: "v$RESOLVED_VERSION"
+version-template: "$MAJOR.$MINOR.$PATCH$PRERELEASE"
 
 categories:
-  - title: ":rocket: Features"
-    labels: [enhancement, feature]
-  - title: ":wrench: Fixes & Refactoring"
-    labels: [bug, refactoring, bugfix, fix]
-  - title: ":package: Build System & CI/CD"
-    labels: [build, ci, testing]
   - title: ":boom: Breaking Changes"
-    labels: [breaking]
+    semver-increment: minor # pre-1.0: breaking changes bump the minor version
+    when:
+      labels: [breaking]
+  - title: ":rocket: Features"
+    semver-increment: minor
+    when:
+      labels: [enhancement, feature]
+  - title: ":wrench: Fixes & Refactoring"
+    when:
+      labels: [bug, refactoring, bugfix, fix]
+  - title: ":package: Build System & CI/CD"
+    when:
+      labels: [build, ci, testing]
   - title: ":pencil: Documentation"
-    labels: [documentation]
+    when:
+      labels: [documentation]
   - title: ":arrow_up: Dependencies updates"
-    labels: [dependencies]
+    when:
+      labels: [dependencies]
+  - type: version-resolver
+    semver-increment: major
+    when:
+      labels: [major]
+  - type: version-resolver
+    semver-increment: minor
+    when:
+      labels: [minor]
+  - type: version-resolver
+    semver-increment: patch
 
+change-template: "- $TITLE (#$NUMBER) $AUTHORS"
 template: |
-  ## What’s Changed
+  ## What's Changed
 
   $CHANGES
 

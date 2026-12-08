@@ -1,56 +1,52 @@
-# type: ignore[attr-defined]
-from typing import Optional
+"""Entry point of the ``polyharmonics`` command (also ``python -m polyharmonics``).
 
-import typer
-from rich.console import Console
+The command line interface needs optional dependencies (``pip install
+"polyharmonics[cli]"``). They are only imported when :func:`app` runs, so importing
+this module is cheap and has no side effects (benchmark worker processes started with
+``spawn`` import it again).
+"""
 
-from polyharmonics import __version__
-from polyharmonics.cli import (
-    associated_legendre_command,
-    benchmark,
-    legendre_command,
-    plot2d_command,
-    plotbench_command,
-    plotsh_command,
-    spherical_harmonic_command,
+from __future__ import annotations
+
+import sys
+
+#: Top-level modules of the optional "cli" extra (and of their dependencies).
+_CLI_MODULES = frozenset(
+    {
+        "typer",
+        "click",
+        "shellingham",
+        "typing_extensions",
+        "annotated_doc",
+        "rich",
+        "markdown_it",
+        "mdurl",
+        "pygments",
+        "matplotlib",
+        "scipy",
+    }
 )
 
-app = typer.Typer(
-    name="polyharmonics",
-    help="Ortogonal Polynomials in the unit sphere.",
-    add_completion=False,
+INSTALL_HINT = (
+    "The polyharmonics command line interface needs extra dependencies. "
+    'Install them with:\n\n    pip install "polyharmonics[cli]"\n'
 )
-console = Console()
 
 
-def version_callback(print_version: bool) -> None:
-    """Print the version of the package."""
-    if print_version:
-        console.print(f"[yellow]polyharmonics[/] version: [bold blue]{__version__}[/]")
-        raise typer.Exit()
-
-
-@app.callback()
-def main(
-    version: Optional[bool] = typer.Option(
-        None,
-        "-v",
-        "--version",
-        callback=version_callback,
-        is_eager=True,
-        help="Prints the version of the polyharmonics package.",
-    ),
-):
-    pass
-
-
-app.command(name="legendre")(legendre_command)
-app.command(name="associated-legendre")(associated_legendre_command)
-app.command(name="spherical-harmonic")(spherical_harmonic_command)
-app.command(name="plot2d")(plot2d_command)
-app.command(name="plotsh")(plotsh_command)
-app.command(name="plotbench")(plotbench_command)
-app.add_typer(benchmark, name="benchmark")
+def app() -> None:
+    """Run the command line interface (exits with code 1 if the extra is missing)."""
+    try:
+        from polyharmonics.cli._common import configure_stdio
+        from polyharmonics.cli.app import app as cli_app
+    except ImportError as exc:
+        if (exc.name or "").partition(".")[0] not in _CLI_MODULES:
+            raise
+        sys.stderr.write(
+            f"Error: the module {exc.name!r} is not installed.\n{INSTALL_HINT}"
+        )
+        raise SystemExit(1) from None
+    configure_stdio()
+    cli_app(prog_name="polyharmonics")
 
 
 if __name__ == "__main__":

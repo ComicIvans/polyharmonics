@@ -1,0 +1,68 @@
+name: publish
+
+# Publishes to PyPI when a GitHub release is published, using PyPI Trusted Publishing
+# (no API token). One-time setup on PyPI: add a trusted publisher for this repository,
+# workflow "publish.yml" and environment "pypi".
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  POETRY_VERSION: "2.5.2"
+
+jobs:
+  build:
+    name: Build and check the distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Poetry
+        run: pipx install "poetry==${POETRY_VERSION}"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Check that the release tag matches the package version
+        if: github.event_name == 'release'
+        run: |
+          version="$(poetry version --short)"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match version ${version} in pyproject.toml"
+            exit 1
+          fi
+      - name: Build sdist and wheel
+        run: poetry build
+      - name: Check the metadata
+        run: pipx run twine check --strict dist/*
+      - name: Smoke-test the wheel in a clean environment
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install "$(ls dist/*.whl)[cli]"
+          /tmp/smoke/bin/python -c "import polyharmonics as p; print(p.__version__)"
+          MPLBACKEND=Agg /tmp/smoke/bin/polyharmonics --help
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/polyharmonics/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

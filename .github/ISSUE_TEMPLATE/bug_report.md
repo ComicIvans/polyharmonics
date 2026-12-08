@@ -18,15 +18,16 @@ Steps to reproduce the behavior:
 
 ### Code sample
 
-<!-- If applicable, attach a minimal code sample to reproduce the decried issue. -->
+<!-- If applicable, attach a minimal code sample to reproduce the described issue. -->
 
 ### Environment
 
 * OS: [e.g. Linux / Windows / macOS]
-* Python version, get it with:
+* Python and polyharmonics versions, get them with:
 
 ```bash
 python --version
+python -c "import polyharmonics; print(polyharmonics.__version__)"
 ```
 
 ### Screenshots

@@ -23,6 +23,7 @@
 
 - [ ] I've read the [`CODE_OF_CONDUCT.md`](https://github.com/ComicIvans/polyharmonics/blob/main/CODE_OF_CONDUCT.md) document.
 - [ ] I've read the [`CONTRIBUTING.md`](https://github.com/ComicIvans/polyharmonics/blob/main/CONTRIBUTING.md) guide.
-- [ ] I've updated the code style using `make codestyle`.
+- [ ] I've formatted the code with `make formatting` and `make check` passes (ruff, mypy, bandit and the tests).
 - [ ] I've written tests for all new methods and classes that I created.
+- [ ] I've updated the documentation (README, docstrings) if the behaviour changed.
 - [ ] I've written the docstring in Google format for all the methods and classes that I used.

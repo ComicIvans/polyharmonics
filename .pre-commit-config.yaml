@@ -1,28 +1,26 @@
-default_language_version:
-  python: python3.10
-
-default_stages: [commit, push]
+# https://pre-commit.com
+# Install the hooks with `make pre-commit-install`; update the revisions with
+# `poetry run pre-commit autoupdate`. Tests are left to CI (`make check` locally).
+default_install_hook_types: [pre-commit]
+default_stages: [pre-commit]
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v2.5.0
+    rev: v6.0.0
     hooks:
       - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
       - id: end-of-file-fixer
         exclude: LICENSE
+      - id: trailing-whitespace
+        exclude: \.md$
 
-  - repo: local
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    # Keep in sync with the ruff version in poetry.lock.
+    rev: v0.17.6
     hooks:
-      - id: check-codestyle
-        name: check-codestyle
-        entry: make check-codestyle
-        types: [python]
-        language: system
-
-  - repo: local
-    hooks:
-      - id: test
-        name: test
-        entry: make test
-        types: [python]
-        language: system
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format

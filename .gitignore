@@ -619,3 +619,8 @@ MigrationBackup/
 
 # Ignore all .csv benchmark files
 *.csv
+
+# Tooling caches
+.ruff_cache/
+# Project plugins installed by Poetry ([tool.poetry.requires-plugins])
+.poetry/

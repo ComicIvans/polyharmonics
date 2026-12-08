@@ -2,48 +2,80 @@
 
 ## Dependencies
 
-First of all, you need to install `python3.8` or higher. We recommend create a new [conda](https://docs.conda.io/en/latest/) and python3.10 for this project.
-
-Create your conda environment, and then activate it:
-
-```bash
-conda create -n polyharmonics python=3.10
-conda activate polyharmonics
-```
-
-We use `poetry` to manage the [dependencies](https://github.com/python-poetry/poetry).
-If you don't have `poetry`, you should install with `pip install poetry`.
-
-To install dependencies and prepare [`pre-commit`](https://pre-commit.com/) hooks you would need to run `install` command:
+You need Python 3.11 or newer and [Poetry](https://python-poetry.org/) 2.2 or newer.
+Install Poetry with [pipx](https://pipx.pypa.io/) (recommended) or with
+[uv](https://docs.astral.sh/uv/):
 
 ```bash
-make install
-make pre-commit-install
+pipx install poetry
+# or
+uv tool install poetry
 ```
+
+Install the package in development mode, together with the optional `[cli]` extra and the
+development tools (pytest, hypothesis, ruff, mypy, bandit, pre-commit...), and set up the
+[pre-commit](https://pre-commit.com/) hooks:
+
+```bash
+make install             # poetry install --all-extras --with dev
+make pre-commit-install  # poetry run pre-commit install
+```
+
+`make` is optional: every target is a short `poetry run ...` command that you can copy from
+the `Makefile`. On Windows, run them from Git Bash or type the commands directly. Run
+`make help` to list all the targets.
 
 ## Codestyle
 
-After installation you may execute code formatting. We use [ruff](https://github.com/astral-sh/ruff) to format our code.
+We use [ruff](https://github.com/astral-sh/ruff) to format and lint the code (line length
+92). To format your changes and apply the automatic fixes:
 
 ```bash
 make formatting
 ```
 
+The pre-commit hooks run ruff on the staged files on every commit.
+
 ### Checks
 
-Many checks are configured for this project. Command `make check-codestyle` will check using ruff.
+- `make check-codestyle`: check formatting and lint rules with ruff, without changing files.
+- `make typecheck`: static type check with mypy.
+- `make security`: security scan with bandit.
+- `make lint`: all of the above.
+- `make test`: run the test suite and the docstring examples (doctests) with coverage. The
+  coverage threshold is set in `pyproject.toml` (`[tool.coverage.report] fail_under`).
+- `make check`: everything CI runs (`lint` + `test`).
 
-Command `make lint` applies all checks.
+Plotting tests use the non-interactive `Agg` matplotlib backend (the Makefile sets
+`MPLBACKEND=Agg`).
+
+### Dependencies
+
+The library itself only depends on numpy and sympy. Everything the command line interface
+needs (typer, rich, matplotlib, scipy) goes into the `cli` extra of `[project.optional-dependencies]`,
+and development tools go into the `dev` group of `[dependency-groups]` in `pyproject.toml`.
+Do not add upper bounds to the version constraints unless a release is known to be broken.
+
+After changing dependencies run `make lock`, which updates `poetry.lock` to the latest
+compatible versions and regenerates `requirements.txt`.
 
 ### Before submitting
 
 Before submitting your code please do the following steps:
 
-1. Add any changes you want
-1. Add tests for the new changes
-1. Edit documentation if you have changed something significant
+1. Add any changes you want.
+1. Add tests for the new changes (`tests/`), and keep the docstring examples correct: they are
+   run as doctests.
+1. Edit the documentation if you have changed something significant.
 1. Run `make formatting` to format your changes.
-1. Run `make lint` to ensure that types, security and docstrings are okay.
+1. Run `make check` to make sure that formatting, lint, types, security and tests are okay.
+
+## Releases
+
+1. Update `version` in `pyproject.toml` (for example with `poetry version minor`).
+1. Merge to `main`. Release Drafter keeps a draft of the release notes up to date.
+1. Publish the GitHub release with the tag `vX.Y.Z` matching the version. The `publish`
+   workflow builds the package and uploads it to PyPI with Trusted Publishing.
 
 ## Other help
 

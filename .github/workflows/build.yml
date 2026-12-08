@@ -1,38 +1,122 @@
 name: build
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly run to catch breakage from new upstream releases (fresh-install job).
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  POETRY_VERSION: "2.5.2"
+  MPLBACKEND: Agg
+  PYTHONUTF8: "1"
 
 jobs:
-  build:
+  lint:
+    name: Lint, types and security
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.10"]
-
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5.1.0
+      - uses: actions/checkout@v7
+      - name: Install Poetry
+        run: pipx install "poetry==${POETRY_VERSION}"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: poetry
+      - name: Install dependencies
+        run: poetry install --all-extras --with dev --no-interaction
+      - name: Check the lock file
+        run: poetry check --lock --strict
+      - name: ruff format
+        run: poetry run ruff format --check .
+      - name: ruff check
+        run: poetry run ruff check --output-format=github .
+      - name: mypy
+        run: poetry run mypy
+      - name: bandit
+        run: poetry run bandit -c pyproject.toml -r polyharmonics
+
+  test:
+    name: Tests (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: macos-latest
+            python-version: "3.14"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Poetry
+        run: pipx install "poetry==${POETRY_VERSION}"
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-
-      - name: Install poetry
-        run: pip install poetry
-
-      - name: Set up cache
-        uses: actions/cache@v4.0.2
-        with:
-          path: .venv
-          key: venv-${{ matrix.python-version }}-${{ hashFiles('pyproject.toml') }}-${{ hashFiles('poetry.lock') }}
+          cache: poetry
       - name: Install dependencies
-        run: |
-          poetry config virtualenvs.in-project true
-          poetry install
+        run: poetry install --all-extras --with dev --no-interaction
+      - name: Run tests and doctests with coverage
+        run: poetry run pytest --cov --cov-report=term-missing --cov-report=xml
+      - name: Upload coverage report
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-xml
+          path: coverage.xml
 
-      - name: Run style checks
+  fresh-install:
+    # Installs from the ranges declared in pyproject.toml (not from poetry.lock), the way
+    # `pip install polyharmonics` users get it. Catches incompatible new upstream releases.
+    name: Fresh install (${{ matrix.resolution }}, Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - resolution: highest
+            python-version: "3.14"
+          - resolution: lowest-direct
+            python-version: "3.11"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2 # no major-version tag is published for setup-uv
+        with:
+          python-version: ${{ matrix.python-version }}
+      # The requirements are read from pyproject.toml with `-r` so that they count as direct
+      # dependencies: `lowest-direct` then installs the declared lower bounds (numpy 1.26,
+      # sympy 1.12, typer 0.18...). The package itself is installed afterwards with --no-deps.
+      - name: Core install (numpy + sympy only)
         run: |
-          make check-codestyle
-
-      - name: Run tests
+          uv venv core
+          uv pip install --python core --resolution ${{ matrix.resolution }} -r pyproject.toml
+          uv pip install --python core --no-deps .
+          core/bin/python -c "import polyharmonics as p; print(p.__version__, p.legendre(3, eval=0.5))"
+          # Without the [cli] extra the command must explain how to install it (exit 1).
+          if core/bin/polyharmonics --help; then exit 1; fi
+      - name: Install with the [cli] extra and the test tools
         run: |
-          make test
+          uv venv full
+          uv pip install --python full --resolution ${{ matrix.resolution }} \
+            -r pyproject.toml --extra cli \
+            "pytest>=8.2" "hypothesis>=6.100" "scipy>=1.17" "mpmath>=1.3"
+          uv pip install --python full --no-deps .
+          uv pip list --python full
+          full/bin/polyharmonics --help
+          full/bin/polyharmonics legendre 3
+      - name: Run the tests with the freshly resolved dependencies
+        run: full/bin/python -m pytest -p no:cacheprovider

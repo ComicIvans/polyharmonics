@@ -1,10 +1,6 @@
-# type: ignore[attr-defined]
-"""CLI functions."""
+"""Command line interface of polyharmonics (needs ``pip install "polyharmonics[cli]"``).
 
-from .associated_legendre_cmd import associated_legendre_command
-from .benchmark_cmd import app as benchmark
-from .legendre_cmd import legendre_command
-from .plot2d_cmd import plot2d_command
-from .plotbench_cmd import plotbench_command
-from .plotsh_cmd import plotsh_command
-from .spherical_harmonic_cmd import spherical_harmonic_command
+This package is deliberately empty: the commands live in :mod:`polyharmonics.cli.app`
+and the benchmark worker processes import :mod:`polyharmonics.cli._bench_worker`
+without loading the rest of the command line interface.
+"""

@@ -1,76 +1,77 @@
-from cmath import exp as cexp
-from math import factorial as fact
-from math import pi as pi_num
-from math import sqrt
+"""Complex spherical harmonics ``Y_n^m``."""
+
+from __future__ import annotations
+
+from typing import SupportsIndex, overload
 
 import numpy as np
-from sympy import Expr, I, Rational, Symbol, exp, factorial, pi
+from numpy.typing import ArrayLike, NDArray
+from sympy import Expr, I, Integer, Rational, exp, factorial, pi
 
+from . import _numeric
+from ._validation import as_degree, as_int, as_points
 from .associated_legendre_functions import associated_legendre
+from .symbols import phi as PHI
 
-PHI = Symbol("φ")
+__all__ = ["spherical_harmonic"]
 
 
+@overload
 def spherical_harmonic(
-    n: int,
-    m: int,
-    th: int | float | np.ndarray | None = None,
-    phi: int | float | np.ndarray | None = None,
-) -> Expr | float | complex | np.ndarray:
+    n: SupportsIndex, m: SupportsIndex, th: None = ..., phi: None = ...
+) -> Expr: ...
+@overload
+def spherical_harmonic(
+    n: SupportsIndex, m: SupportsIndex, th: float, phi: float
+) -> complex: ...
+@overload
+def spherical_harmonic(
+    n: SupportsIndex, m: SupportsIndex, th: ArrayLike, phi: ArrayLike
+) -> complex | NDArray[np.complex128]: ...
+def spherical_harmonic(
+    n: SupportsIndex,
+    m: SupportsIndex,
+    th: ArrayLike | None = None,
+    phi: ArrayLike | None = None,
+) -> Expr | complex | NDArray[np.complex128]:
     """
-    Calculate the analytical expression of the spherical harmonic.
+    Orthonormal complex spherical harmonic ``Y_n^m(θ, φ)``.
+
+    ``Y_n^m(θ, φ) = sqrt((2n+1)/(4π) (n-m)!/(n+m)!) P_n^m(cos θ) e^{imφ}``, where
+    ``P_n^m`` is the associated Legendre function of this package (**without** the
+    Condon-Shortley phase, so ``Y_n^m`` differs from ``scipy.special.sph_harm_y`` by
+    ``(-1)^m`` for every m). The functions are orthonormal on the unit sphere and satisfy
+    ``Y_n^{-m} = (-1)^m conj(Y_n^m)``.
 
     Args:
-        n (int): The subscript of the function.
-            Must be an integer greater than or equal to 0.
-        m (int): The superscript of the function.
-            Must be an integer.
-        th (int, float, np.ndarray, None): The value(s) at which the function is evaluated.
-            If None, the function is returned as an expression.
-            Default is None.
-        phi (int, float, np.ndarray, None): The value(s) at which the function is evaluated.
-            If None, the function is returned as an expression.
-            Default is None.
+        n (int): The degree. An integer greater than or equal to 0.
+        m (int): The order. Any integer; ``Y_n^m = 0`` when ``|m| > n``.
+        th (float, array-like, None): The polar angle θ (colatitude) in radians.
+        phi (float, array-like, None): The azimuthal angle φ in radians.
+            ``th`` and ``phi`` must both be given (and broadcastable against each
+            other) or both be None, in which case the symbolic expression is returned.
 
     Returns:
-        Expr | float | complex | np.ndarray: The spherical harmonic for the given subscript and superscript.
+        A sympy expression in ``θ`` and ``φ`` if no angles are given, a ``complex`` if
+        both angles are numbers, or a complex ``numpy.ndarray`` with the broadcast shape
+        of the angles.
 
     Examples:
-        ... code:: python
-
-            >>> spherical_harmonic(0, 0)
-            1/sqrt(4*π)
-            >>> spherical_harmonic(1, 0)
-            sqrt(3)/sqrt(4*π)*cos(θ)
-    """  # noqa: E501
-    if not isinstance(n, int) or not isinstance(m, int):
-        raise TypeError("n and m must both be integers")
-    if n < 0:
-        raise ValueError("n must be greater than or equal to 0")
-
-    if (th is not None and phi is None) or (th is None and phi is not None):
+        >>> spherical_harmonic(0, 0)
+        1/(2*sqrt(pi))
+        >>> spherical_harmonic(1, 0)
+        sqrt(3)*cos(θ)/(2*sqrt(pi))
+        >>> spherical_harmonic(0, 0, th=0, phi=0)
+        (0.28209479177387814+0j)
+    """
+    n = as_degree(n)
+    m = as_int(m, "m")
+    if (th is None) != (phi is None):
         raise ValueError("th and phi must both be provided or both be None")
 
-    if th is not None:
-        coeff = sqrt((2 * n + 1) / (4 * pi_num) * fact(n - m) / fact(n + m))
-        if not isinstance(th, (int, float)) or not isinstance(phi, (int, float)):
-            try:
-                th = np.asarray(th, dtype=float)
-                phi = np.asarray(phi, dtype=float)
-                if th.shape != phi.shape:
-                    raise ValueError("th and phi must have the same shape")
-            except ValueError:
-                raise TypeError("th and phi must be numbers, arrays of numbers or None")
-            return (
-                coeff
-                * associated_legendre(n, m, polar=True, eval=th)
-                * np.exp(1j * m * phi)
-            )
-        else:
-            return (
-                coeff * associated_legendre(n, m, polar=True, eval=th) * cexp(1j * m * phi)
-            )
-    else:
+    if th is None:
+        if abs(m) > n:
+            return Integer(0)
         return (
             (
                 ((2 * n + 1) / (4 * pi) * factorial(n - m) / factorial(n + m))
@@ -79,3 +80,14 @@ def spherical_harmonic(
             * associated_legendre(n, m, polar=True)
             * exp(I * m * PHI)
         )
+
+    th_values, th_scalar = as_points(th, "th")
+    phi_values, phi_scalar = as_points(phi, "phi")
+    try:
+        values = _numeric.spherical_harmonic_y(n, m, th_values, phi_values)
+    except ValueError:
+        raise ValueError(
+            f"th and phi must have broadcastable shapes, got {np.shape(th_values)} "
+            f"and {np.shape(phi_values)}"
+        ) from None
+    return complex(values) if th_scalar and phi_scalar else values
