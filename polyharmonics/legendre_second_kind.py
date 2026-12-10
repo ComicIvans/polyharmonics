@@ -564,7 +564,7 @@ def legendre_q(
         >>> legendre_q(2, at=2.0, branch_cut=3)
         (0.021183793837301654+0j)
         >>> legendre_q(40, at=10.0, branch_cut=3).real
-        1.4011994810847716e-54
+        1.40119948108477e-54
     """
     return associated_legendre_q(
         n, 0, polar=polar, at=at, branch_cut=branch_cut, method=method

@@ -803,10 +803,11 @@ def run_numeric_benchmark(
 
 
 def _git(folder: Path, *args: str) -> str | None:
-    import subprocess
+    # Only runs git, found on PATH, with fixed arguments (no user input).
+    import subprocess  # nosec B404
 
     try:
-        process = subprocess.run(
+        process = subprocess.run(  # nosec B603 B607
             ["git", *args],
             cwd=folder,
             capture_output=True,

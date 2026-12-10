@@ -708,7 +708,9 @@ def test_out_folder_with_a_trailing_separator_is_created(tmp_path, monkeypatch):
     assert written.name.startswith("numeric-") and written.suffix == ".json"
     assert not (tmp_path / "newres.csv").exists()
     result = invoke(*common, "--out", "missing/sub/")
-    assert result.exit_code == 2 and "does not exist" in result.output
+    # Rich wraps the error box, and a long temporary path can split the message.
+    flat = " ".join(result.output.replace("│", " ").split())
+    assert result.exit_code == 2 and "does not exist" in flat
     (tmp_path / "file").write_text("x", encoding="utf-8")
     assert invoke(*common, "--out", "file/").exit_code == 2
     result = invoke(*common, "--out", "plain")  # no separator: a file name

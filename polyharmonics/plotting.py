@@ -478,7 +478,8 @@ def _plotly_colorscale(cmap: object, kind: str) -> Any:
         colors = _require("plotly.colors", "plotly")
         try:
             colors.get_colorscale(cmap)
-        except Exception:  # noqa: BLE001 - plotly raises its own PlotlyError
+        # plotly raises its own PlotlyError for an unknown name.
+        except Exception:  # noqa: BLE001  # nosec B110
             pass
         else:
             return cmap

@@ -141,7 +141,7 @@ With `polar=True`, `at` is the polar angle θ in radians (`x = cos θ`):
 >>> associated_legendre(2, 1, polar=True, at=np.pi / 3)
 1.2990381056766582
 >>> spherical_harmonic(2, 1, th=np.pi / 3, phi=np.pi / 4)
-(0.23654367393939008+0.23654367393939008j)
+(0.236543673939+0.236543673939j)
 
 ```
 

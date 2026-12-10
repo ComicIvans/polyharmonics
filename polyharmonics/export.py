@@ -780,7 +780,8 @@ def to_mathml(
         >>> print(to_mathml(legendre(1)))
         <math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mi>x</mi></math>
     """
-    from xml.etree import ElementTree
+    # Only parses the XML built below, never untrusted input.
+    from xml.etree import ElementTree  # nosec B405
 
     from sympy.printing.mathml import MathMLContentPrinter, MathMLPresentationPrinter
 
@@ -791,7 +792,7 @@ def to_mathml(
     body = _xml_node(printer._print(sympify(expr)))
     text = f'<math xmlns="{_MATHML_NS}" display="{display}">{body}</math>'
     try:  # safety net: the escaping above should always give well-formed XML
-        ElementTree.fromstring(text)
+        ElementTree.fromstring(text)  # nosec B314
     except ElementTree.ParseError as error:  # pragma: no cover
         raise ValueError(
             f"sympy produced MathML that is not well formed: {error}"

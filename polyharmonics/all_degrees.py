@@ -77,7 +77,7 @@ Symbolic results
 from __future__ import annotations
 
 import math
-from typing import Any, Iterator, Literal, Mapping, SupportsIndex, get_args, overload
+from typing import Any, Iterator, Literal, Mapping, SupportsIndex, cast, get_args, overload
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -753,7 +753,7 @@ def _packed_coefficients(
         for key, value in coeffs.items():
             if not isinstance(key, tuple) or len(key) != 2:
                 raise TypeError(f"the keys must be (n, m) tuples, got {key!r}")
-            items.append((_check_order(*key), complex(value)))  # type: ignore[arg-type]
+            items.append((_check_order(*key), complex(cast(complex, value))))
         degree = max(n for (n, _), _ in items)
         is_complex = any(v.imag != 0 for _, v in items)
         packed = np.zeros((degree + 1) ** 2, dtype=complex if is_complex else float)

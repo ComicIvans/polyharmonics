@@ -154,7 +154,7 @@ def _as_sympy_angle(value: object, name: str) -> Expr:
         if not isinstance(value, Expr) or value.is_real is False:
             raise TypeError(f"{name} must be a real angle, got {value!r}")
         return value
-    if isinstance(value, (bool, np.bool_)) or np.ndim(value) != 0:
+    if isinstance(value, (bool, np.bool_)) or np.ndim(cast(Any, value)) != 0:
         raise TypeError(f"{name} must be a scalar real angle for exact results")
     angle, _ = as_points(value, name)
     return cast(Expr, sympify(value if isinstance(value, int) else angle))

@@ -69,7 +69,8 @@ class NegativeArgsCommand(TyperCommand):
             for name in (*param.opts, *param.secondary_opts)
         }
         for token in args:
-            if token == "--":
+            # "--" is the end-of-options marker, not a password.
+            if token == "--":  # nosec B105
                 break
             name = token.split("=", 1)[0]
             looks_like_option = (name.startswith("--") and len(name) > 2) or (

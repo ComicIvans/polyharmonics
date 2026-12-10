@@ -464,7 +464,8 @@ def test_unwritable_csv_is_a_usage_error_before_running(tmp_path):
     finally:
         target.chmod(stat.S_IREAD | stat.S_IWRITE)
     assert result.exit_code == 2, result.output
-    assert "not writable" in result.output
+    # Rich wraps the error box, and a long temporary path can split the message.
+    assert "not writable" in " ".join(result.output.replace("│", " ").split())
 
 
 def test_csv_write_failure_is_an_error_message(tmp_path, monkeypatch):

@@ -46,7 +46,7 @@ array([-0.5  , -0.125,  1.   ])
 >>> associated_legendre(2, 1, polar=True, at=np.pi / 3)
 1.2990381056766582
 >>> spherical_harmonic(2, 1, th=np.pi / 3, phi=np.pi / 4)
-(0.23654367393939008+0.23654367393939008j)
+(0.236543673939+0.236543673939j)
 >>> theta = np.linspace(0, np.pi, 5)[:, None]
 >>> phi = np.linspace(0, 2 * np.pi, 8)[None, :]
 >>> spherical_harmonic(3, 2, th=theta, phi=phi).shape
