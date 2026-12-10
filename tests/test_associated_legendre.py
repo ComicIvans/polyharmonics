@@ -174,12 +174,12 @@ def test_symbolic_matches_rodrigues(n):
 def test_order_beyond_degree_is_zero(n, m):
     assert associated_legendre(n, m) is sympy.S.Zero
     assert associated_legendre(n, m, polar=True) is sympy.S.Zero
-    got = associated_legendre(n, m, eval=[[0.1, -0.5, 1.0]])
+    got = associated_legendre(n, m, at=[[0.1, -0.5, 1.0]])
     assert isinstance(got, np.ndarray) and got.shape == (1, 3)
     np.testing.assert_array_equal(got, 0.0)
-    assert type(associated_legendre(n, m, eval=0.3)) is float
-    assert associated_legendre(n, m, eval=0.3) == 0.0
-    np.testing.assert_array_equal(associated_legendre(n, m, polar=True, eval=TH_GRID), 0.0)
+    assert type(associated_legendre(n, m, at=0.3)) is float
+    assert associated_legendre(n, m, at=0.3) == 0.0
+    np.testing.assert_array_equal(associated_legendre(n, m, polar=True, at=TH_GRID), 0.0)
 
 
 @pytest.mark.parametrize("n", range(1, 13), ids=lambda n: f"n{n}")
@@ -191,8 +191,8 @@ def test_negative_order_relation(n):
         for xv in EXACT_POINTS:
             assert sympy.nsimplify(diff.subs(x, xv)) == 0, (n, m, xv)
         np.testing.assert_allclose(
-            associated_legendre(n, -m, eval=X_GRID),
-            float(factor) * associated_legendre(n, m, eval=X_GRID),
+            associated_legendre(n, -m, at=X_GRID),
+            float(factor) * associated_legendre(n, m, at=X_GRID),
             rtol=1e-12,
             atol=1e-300,
         )
@@ -203,8 +203,8 @@ def test_negative_order_relation_high_degree(n):
     for m in sorted({1, 2, n // 3, n // 2, n - 1, n}):
         # The factor (n-m)!/(n+m)! underflows for large m: apply it in log space.
         log_factor = math.lgamma(n - m + 1) - math.lgamma(n + m + 1)
-        neg = associated_legendre(n, -m, eval=X_GRID)
-        pos = associated_legendre(n, m, eval=X_GRID)
+        neg = associated_legendre(n, -m, at=X_GRID)
+        pos = associated_legendre(n, m, at=X_GRID)
         ok = np.isfinite(pos) & (pos != 0)
         expected = (
             (-1) ** m * np.sign(pos[ok]) * np.exp(np.log(np.abs(pos[ok])) + log_factor)
@@ -223,7 +223,7 @@ LPMV_DEGREES = [*range(0, 21), 25, 30, 40, 50, 60, 70, 80]
 @pytest.mark.parametrize("n", LPMV_DEGREES, ids=lambda n: f"n{n}")
 def test_numeric_matches_scipy(n):
     for m in range(-n, n + 1):
-        got = associated_legendre(n, m, eval=X_GRID)
+        got = associated_legendre(n, m, at=X_GRID)
         assert got.shape == X_GRID.shape and got.dtype == np.float64
         assert_close_scaled(got, ref_p(n, m, X_GRID), rtol=1e-10, msg=f"n={n}, m={m}")
 
@@ -234,7 +234,7 @@ def test_numeric_matches_scipy_high_degree(n):
     # negative orders are covered by test_negative_order_relation_high_degree and
     # test_high_degree_matches_mpmath.
     for m in range(0, n + 1):
-        got = associated_legendre(n, m, eval=X_GRID)
+        got = associated_legendre(n, m, at=X_GRID)
         assert_close_scaled(got, ref_p(n, m, X_GRID), rtol=1e-10, msg=f"n={n}, m={m}")
 
 
@@ -242,7 +242,7 @@ def test_numeric_matches_scipy_high_degree(n):
 def test_polar_numeric_matches_reference(n):
     """Polar evaluation for θ inside and outside [0, π] (sin θ keeps its sign)."""
     for m in range(-n, n + 1):
-        got = associated_legendre(n, m, polar=True, eval=TH_GRID)
+        got = associated_legendre(n, m, polar=True, at=TH_GRID)
         assert got.shape == TH_GRID.shape
         assert_close_scaled(got, ref_polar(n, m, TH_GRID), rtol=1e-10, msg=f"n={n}, m={m}")
 
@@ -258,7 +258,7 @@ def test_polar_symbolic_matches_polar_numeric(n):
         expr = public_polar_expr(n, m)
         assert expr.free_symbols <= {th}
         sym = eval_polar_expr(expr, TH_GRID)
-        num = associated_legendre(n, m, polar=True, eval=TH_GRID)
+        num = associated_legendre(n, m, polar=True, at=TH_GRID)
         assert_close_scaled(num, sym, rtol=1e-11, msg=f"m={m}")
 
 
@@ -269,10 +269,10 @@ def test_polar_symbolic_matches_polar_numeric(n):
 )
 @pytest.mark.parametrize(("n", "m"), [(0, 0), (3, 2), (4, -3)], ids=str)
 def test_scalar_returns_python_float(n, m, value):
-    got = associated_legendre(n, m, eval=value)
+    got = associated_legendre(n, m, at=value)
     assert type(got) is float
     assert got == pytest.approx(float(ref_p(n, m, float(value))), rel=1e-12, abs=1e-14)
-    assert type(associated_legendre(n, m, polar=True, eval=value)) is float
+    assert type(associated_legendre(n, m, polar=True, at=value)) is float
 
 
 @pytest.mark.parametrize(
@@ -283,7 +283,7 @@ def test_scalar_returns_python_float(n, m, value):
 def test_array_shape_preserved(value):
     arr = np.asarray(value, dtype=float)
     for polar in (False, True):
-        got = associated_legendre(5, 3, polar=polar, eval=value)
+        got = associated_legendre(5, 3, polar=polar, at=value)
         assert isinstance(got, np.ndarray)
         assert got.dtype == np.float64 and got.shape == arr.shape
 
@@ -292,25 +292,25 @@ def test_array_shape_preserved(value):
 @pytest.mark.parametrize("bad", [1.5, -1.0001, [0.5, -1.2], np.array([[2.0]])], ids=str)
 def test_domain_error_without_polar(m, bad):
     with pytest.raises(ValueError):
-        associated_legendre(5, m, eval=bad)
+        associated_legendre(5, m, at=bad)
 
 
 def test_domain_with_m_zero_and_polar():
     # m = 0 is a polynomial: any real x is accepted.
-    assert associated_legendre(3, 0, eval=2.0) == pytest.approx(sp.eval_legendre(3, 2.0))
+    assert associated_legendre(3, 0, at=2.0) == pytest.approx(sp.eval_legendre(3, 2.0))
     # polar=True accepts any angle.
-    got = associated_legendre(4, 3, polar=True, eval=[10.0, -7.0, 100.0])
+    got = associated_legendre(4, 3, polar=True, at=[10.0, -7.0, 100.0])
     np.testing.assert_allclose(got, ref_polar(4, 3, [10.0, -7.0, 100.0]), rtol=1e-12)
 
 
 def test_poles_are_exact_zeros():
     for n in (1, 5, 50, 200):
         for m in (1, -1, n // 2 or 1, n, -n):
-            np.testing.assert_array_equal(associated_legendre(n, m, eval=[1.0, -1.0]), 0.0)
-            assert associated_legendre(n, m, polar=True, eval=0.0) == 0.0
+            np.testing.assert_array_equal(associated_legendre(n, m, at=[1.0, -1.0]), 0.0)
+            assert associated_legendre(n, m, polar=True, at=0.0) == 0.0
             # sin(π) is not exactly 0 in floating point.
             np.testing.assert_allclose(
-                associated_legendre(n, m, polar=True, eval=[np.pi, -np.pi, 2 * np.pi]),
+                associated_legendre(n, m, polar=True, at=[np.pi, -np.pi, 2 * np.pi]),
                 0.0,
                 atol=1e-9,
             )
@@ -329,7 +329,7 @@ def test_poles_are_exact_zeros():
     ids=str,
 )
 def test_high_degree_matches_mpmath(n, m, xv):
-    got = associated_legendre(n, m, eval=xv)
+    got = associated_legendre(n, m, at=xv)
     with mpmath.workdps(40):
         ref = float((-1) ** m * mpmath.legenp(n, m, xv))
     assert math.isfinite(ref)
@@ -339,9 +339,9 @@ def test_high_degree_matches_mpmath(n, m, xv):
 
 def test_overflow_is_inf_not_nan():
     # P_200^200(0) = 399!! ~ 1e434 overflows; P_200^-200(0) ~ 1e-434 underflows to 0.
-    big = associated_legendre(200, 200, eval=[0.0, 0.5, 1.0])
+    big = associated_legendre(200, 200, at=[0.0, 0.5, 1.0])
     assert big[0] == np.inf and big[1] == np.inf and big[2] == 0.0
-    small = associated_legendre(200, -200, eval=[0.0, 0.5, 1.0])
+    small = associated_legendre(200, -200, at=[0.0, 0.5, 1.0])
     assert np.all(np.isfinite(small))
 
 
@@ -349,8 +349,8 @@ def test_convention_no_condon_shortley():
     """The package's ``P_n^m`` has no ``(-1)^m`` phase: ``P_1^1 = +sqrt(1 - x^2)``."""
     assert associated_legendre(1, 1) == sqrt(1 - x**2)
     assert associated_legendre(1, 1, polar=True) == sin(th)
-    assert associated_legendre(1, 1, eval=0.6) == pytest.approx(0.8, rel=1e-15)
-    assert associated_legendre(3, 3, eval=0.0) == pytest.approx(15.0, rel=1e-15)
+    assert associated_legendre(1, 1, at=0.6) == pytest.approx(0.8, rel=1e-15)
+    assert associated_legendre(3, 3, at=0.0) == pytest.approx(15.0, rel=1e-15)
     # scipy includes the phase.
     assert sp.lpmv(1, 1, 0.6) == pytest.approx(-0.8, rel=1e-15)
 
@@ -364,7 +364,7 @@ def test_orthogonality_fixed_order(m):
     """
     nodes, weights = np.polynomial.legendre.leggauss(64)
     degrees = range(m, m + 25)
-    vals = np.array([associated_legendre(ell, m, eval=nodes) for ell in degrees])
+    vals = np.array([associated_legendre(ell, m, at=nodes) for ell in degrees])
     norms = np.array(
         [
             2 / (2 * ell + 1) * math.factorial(ell + m) / math.factorial(ell - m)
@@ -381,11 +381,11 @@ def test_diagonal_closed_forms(n):
     double_factorial = float(math.prod(range(1, 2 * n, 2)))
     s = np.sqrt(1 - X_GRID**2)
     np.testing.assert_allclose(
-        associated_legendre(n, n, eval=X_GRID), double_factorial * s**n, rtol=1e-12, atol=0
+        associated_legendre(n, n, at=X_GRID), double_factorial * s**n, rtol=1e-12, atol=0
     )
     np.testing.assert_allclose(
-        associated_legendre(n, n - 1, eval=X_GRID),
-        (2 * n - 1) * X_GRID * associated_legendre(n - 1, n - 1, eval=X_GRID),
+        associated_legendre(n, n - 1, at=X_GRID),
+        (2 * n - 1) * X_GRID * associated_legendre(n - 1, n - 1, at=X_GRID),
         rtol=1e-12,
         atol=0,
     )
@@ -396,7 +396,7 @@ def test_diagonal_closed_forms(n):
 # Pinned regressions (review findings T4/T5 and the verifier's polar finding):
 # associated_legendre_rec(store=False) used m instead of the loop index (wrong for
 # m >= 3), multiplied by sqrt(1 - x^2) instead of dividing in its numeric branch (wrong
-# for m >= 2) and applied cos() twice with polar=True and eval.
+# for m >= 2) and applied cos() twice with polar=True and at=.
 @pytest.mark.parametrize(("n", "m"), [(5, 3), (6, 4), (7, 5), (8, -6)], ids=str)
 def test_rec_no_store_symbolic_high_order(n, m):
     expr = associated_legendre_rec(n, m, store=False)
@@ -407,7 +407,7 @@ def test_rec_no_store_symbolic_high_order(n, m):
 @pytest.mark.parametrize(("n", "m"), [(5, 2), (5, 3), (6, 4), (7, -5)], ids=str)
 def test_rec_no_store_numeric(n, m):
     ref = float(ref_p(n, m, 0.3))
-    assert associated_legendre_rec(n, m, store=False, eval=0.3) == pytest.approx(
+    assert associated_legendre_rec(n, m, store=False, at=0.3) == pytest.approx(
         ref, rel=1e-12
     )
 
@@ -416,7 +416,7 @@ def test_rec_no_store_numeric(n, m):
 @pytest.mark.parametrize(("n", "m"), [(4, 2), (5, 2), (6, 3)], ids=str)
 def test_rec_polar_eval(n, m, store):
     theta = 0.4
-    got = associated_legendre_rec(n, m, polar=True, eval=theta, store=store)
+    got = associated_legendre_rec(n, m, polar=True, at=theta, store=store)
     assert got == pytest.approx(float(ref_polar(n, m, theta)), rel=1e-10)
 
 
@@ -450,14 +450,14 @@ def test_variant_numeric(variant, n):
     fun = VARIANTS[variant]
     pts = X_AWAY if variant.startswith("rec-") else X_GRID
     for m in range(-n, n + 1):
-        got = fun(n, m, eval=pts)
+        got = fun(n, m, at=pts)
         assert isinstance(got, np.ndarray) and got.shape == pts.shape
         assert_close_scaled(got, ref_p(n, m, pts), rtol=1e-9, msg=f"m={m}")
 
-        scalar = fun(n, m, eval=0.37)
+        scalar = fun(n, m, at=0.37)
         assert type(scalar) is float
         assert_close_scaled(scalar, ref_p(n, m, 0.37), rtol=1e-9, msg=f"m={m}")
-        assert fun(n, m, eval=pts[:6].reshape(2, 3)).shape == (2, 3)
+        assert fun(n, m, at=pts[:6].reshape(2, 3)).shape == (2, 3)
 
 
 @pytest.mark.parametrize(("variant", "n"), VARIANT_CASES)
@@ -465,37 +465,70 @@ def test_variant_polar_numeric(variant, n):
     fun = VARIANTS[variant]
     pts = TH_AWAY if variant.startswith("rec-") else TH_GRID
     for m in range(-n, n + 1):
-        got = fun(n, m, polar=True, eval=pts)
+        got = fun(n, m, polar=True, at=pts)
         assert isinstance(got, np.ndarray) and got.shape == pts.shape
         assert_close_scaled(got, ref_polar(n, m, pts), rtol=1e-9, msg=f"m={m}")
-        assert type(fun(n, m, polar=True, eval=1.1)) is float
+        assert type(fun(n, m, polar=True, at=1.1)) is float
 
 
-# Converting to polar coordinates (trigsimp) is slow: about 76 s for every variant and
-# every (n, m) with n <= 8. Every pair is covered up to n = 4, plus a selection of higher
-# degrees with odd and large orders. store=True/False share the conversion, so the
-# selection only uses one of them.
-_POLAR_EXTRA = {5: [3, -3], 6: [5], 7: [-4], 8: [3]}
+def assert_sin_power_times_cos_polynomial(expr, m):
+    """``expr`` is ``sin(θ)^|m|`` times a polynomial in ``cos θ``: no sqrt, Abs, tan..."""
+    assert not expr.has(sympy.Abs, sympy.sqrt(1 - cos(th) ** 2), sympy.tan, sympy.cot)
+    for power in expr.atoms(sympy.Pow):
+        assert power.exp.is_Integer, power
+    c = sympy.Symbol("c")
+    q = sympy.cancel(expr / sin(th) ** abs(m)).subs(cos(th), c)
+    assert not q.has(th), q
+    assert q.is_polynomial(c), q
+
+
+# Every variant, every (n, m) with n <= 8. The polar expressions are built directly as
+# sin(θ)^|m| Q(cos θ), so they can be checked everywhere, poles and θ outside [0, π]
+# included (a sqrt(1 - cos²θ) simplified to |sin θ| would fail there for odd m).
 POLAR_SYMBOLIC_CASES = [
-    pytest.param(v, n, list(range(-n, n + 1)), id=f"{v}-n{n}")
-    for v in sorted(VARIANTS)
-    for n in range(0, 5)
-] + [
-    pytest.param(v, n, ms, id=f"{v}-n{n}")
-    for v in ("def-store", "rec-store", "rec_alt")
-    for n, ms in _POLAR_EXTRA.items()
+    pytest.param(v, n, id=f"{v}-n{n}") for v in sorted(VARIANTS) for n in range(0, 9)
 ]
 
 
-@pytest.mark.parametrize(("variant", "n", "orders"), POLAR_SYMBOLIC_CASES)
-def test_variant_polar_symbolic(variant, n, orders):
-    pts = TH_AWAY  # rec expressions contain 1/sin θ, 1/tan θ terms
-    for m in orders:
-        expr = sympy.sympify(VARIANTS[variant](n, m, polar=True))
+@pytest.mark.parametrize(("variant", "n"), POLAR_SYMBOLIC_CASES)
+def test_variant_polar_symbolic(variant, n):
+    fun = VARIANTS[variant]
+    for m in range(-n, n + 1):
+        expr = sympy.sympify(fun(n, m, polar=True))
         assert expr.free_symbols <= {th}
+        assert_sin_power_times_cos_polynomial(expr, m)
         assert_close_scaled(
-            eval_polar_expr(expr, pts), ref_polar(n, m, pts), rtol=1e-10, msg=f"m={m}"
+            eval_polar_expr(expr, TH_GRID),
+            ref_polar(n, m, TH_GRID),
+            rtol=1e-10,
+            msg=f"m={m}",
         )
+
+
+@pytest.mark.parametrize("n", range(0, 9), ids=lambda n: f"n{n}")
+def test_variant_polar_symbolic_identical(n):
+    """All the symbolic methods give the very same polar expression."""
+    for m in range(-n, n + 1):
+        exprs = {v: fun(n, m, polar=True) for v, fun in VARIANTS.items()}
+        exprs["public"] = associated_legendre(n, m, polar=True)
+        assert len(set(exprs.values())) == 1, exprs
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 5, 8, 11], ids=lambda n: f"n{n}")
+def test_polar_symbolic_matches_numeric_beyond_pi(n):
+    """Odd orders change sign with sin θ: symbolic and numeric agree on (π, 2π).
+
+    (Moderate degrees only: the expanded polynomial loses precision in floating point.)
+    """
+    theta = np.linspace(np.pi + 0.05, 2 * np.pi - 0.05, 23)
+    for m in range(-n, n + 1):
+        expr = associated_legendre(n, m, polar=True)
+        num = associated_legendre(n, m, polar=True, at=theta)
+        assert_close_scaled(eval_polar_expr(expr, theta), num, rtol=1e-10, msg=f"m={m}")
+        if m % 2:
+            # sin θ < 0 here: the sign is opposite to that at 2π - θ (same cos θ).
+            mirror = associated_legendre(n, m, polar=True, at=2 * np.pi - theta)
+            assert_close_scaled(num, -mirror, rtol=1e-12, msg=f"m={m}")
 
 
 def test_store_reset():
@@ -560,7 +593,7 @@ def _fac2(k: int) -> mpmath.mpf:
 @pytest.mark.parametrize(("n", "m"), [(300, 300), (1000, 500), (2000, 1000), (1000, 999)])
 def test_huge_factor_gives_inf_or_zero_never_raises(n, m):
     """The factorial factor beyond the float range must not raise OverflowError."""
-    values = associated_legendre(n, m, eval=[0.0, 0.5, 1.0])
+    values = associated_legendre(n, m, at=[0.0, 0.5, 1.0])
     assert values[2] == 0.0  # pole: exactly zero
     assert np.all(np.isinf(values[:2]) | np.isfinite(values[:2]))
     assert not np.any(np.isnan(values))
@@ -572,32 +605,95 @@ def test_huge_factor_gives_inf_or_zero_never_raises(n, m):
 def test_sectoral_near_pole_is_not_flushed_to_zero(n, theta):
     """``P_n^n = (2n-1)!! sin^n θ`` is representable here although ``sin^n θ`` is not."""
     expected = float(_fac2(2 * n - 1) * mpmath.sin(theta) ** n)
-    assert associated_legendre(n, n, polar=True, eval=theta) == pytest.approx(
+    assert associated_legendre(n, n, polar=True, at=theta) == pytest.approx(
         expected, rel=1e-11
     )
 
 
 def test_rec_variants_are_zero_at_the_poles():
     for store in (True, False):
-        assert associated_legendre_rec(5, 3, eval=[1.0, -1.0], store=store).tolist() == [
+        assert associated_legendre_rec(5, 3, at=[1.0, -1.0], store=store).tolist() == [
             0.0,
             0.0,
         ]
-        polar = associated_legendre_rec(5, 4, polar=True, eval=[np.pi, 0.0], store=store)
+        polar = associated_legendre_rec(5, 4, polar=True, at=[np.pi, 0.0], store=store)
         assert polar.tolist() == [0.0, 0.0]
 
 
 def test_rec_alt_large_order_does_not_overflow_to_nan():
-    assert associated_legendre_rec_alt(160, 152, eval=0.9) == pytest.approx(
-        associated_legendre(160, 152, eval=0.9), rel=1e-10
+    assert associated_legendre_rec_alt(160, 152, at=0.9) == pytest.approx(
+        associated_legendre(160, 152, at=0.9), rel=1e-10
     )
 
 
 def test_polar_precision_near_pole():
-    assert associated_legendre(1, 1, polar=True, eval=1e-8) == pytest.approx(
-        1e-8, rel=1e-12
-    )
+    assert associated_legendre(1, 1, polar=True, at=1e-8) == pytest.approx(1e-8, rel=1e-12)
     t = 1e-6
-    assert associated_legendre(3, 2, polar=True, eval=t) == pytest.approx(
+    assert associated_legendre(3, 2, polar=True, at=t) == pytest.approx(
         15 * math.cos(t) * math.sin(t) ** 2, rel=1e-12
+    )
+
+
+@cache
+def _derivative_coefficients(n, a):
+    """Exact coefficients of ``d^a P_n / dx^a`` (from sympy's Legendre polynomial)."""
+    return [
+        (int(c.p), int(c.q))
+        for c in sympy.Poly(sympy.diff(sympy.legendre(n, x), x, a), x).all_coeffs()
+    ]
+
+
+def _near_pole_reference(n, m, xv):
+    """``P_n^m(x) = (1 - x^2)^(m/2) d^m P_n/dx^m`` evaluated at 80 digits."""
+    a = abs(m)
+    with mpmath.workdps(80):
+        point = mpmath.mpf(xv)
+        q = mpmath.polyval(
+            [mpmath.mpf(p) / d for p, d in _derivative_coefficients(n, a)], point
+        )
+        value = ((1 - point) * (1 + point)) ** (mpmath.mpf(a) / 2) * q
+        if m < 0:
+            value *= (-1) ** a * mpmath.factorial(n - a) / mpmath.factorial(n + a)
+        return value
+
+
+@pytest.mark.parametrize("n,m", [(1, 1), (3, -1), (7, 4), (50, 49)])
+@pytest.mark.parametrize("normalization", ["unnormalized", "orthonormal"])
+def test_cartesian_accuracy_near_the_poles(n, m, normalization):
+    # sqrt(1 - x^2) must be computed as sqrt((1 - x)(1 + x)): 1 - x^2 cancels near ±1
+    # (relative error up to 1e-9 for x = 1 - 1e-8 with the naive formula).
+    rng = np.random.default_rng(20261209)
+    deltas = 10.0 ** rng.uniform(-14, -6, 40)
+    points = np.concatenate([1 - deltas, deltas - 1])
+    values = associated_legendre(n, m, at=points, normalization=normalization)
+    derivative = associated_legendre(n, m, at=points, normalization=normalization, diff_n=1)
+    with mpmath.workdps(40):
+        factor = 1
+        if normalization == "orthonormal":
+            factor = mpmath.sqrt(
+                mpmath.mpf(2 * n + 1)
+                / 2
+                * mpmath.factorial(n - m)
+                / mpmath.factorial(n + m)
+            )
+        for xv, got, got_d in zip(points, values, derivative[0], strict=True):
+            ref = factor * _near_pole_reference(n, m, xv)
+            if abs(ref) < 1e-290:
+                continue
+            assert abs(got / ref - 1) < 1e-13, xv
+            assert got_d == got
+
+
+@pytest.mark.parametrize("bad", [1, 0, "x", None, 1.0])
+def test_polar_must_be_a_bool(bad):
+    from polyharmonics import legendre
+
+    with pytest.raises(TypeError, match="polar must be a bool"):
+        associated_legendre(3, 1, at=0.5, polar=bad)
+    with pytest.raises(TypeError, match="polar must be a bool"):
+        associated_legendre(3, 1, polar=bad)
+    with pytest.raises(TypeError, match="polar must be a bool"):
+        legendre(3, at=0.5, polar=bad)
+    assert associated_legendre(3, 1, at=0.5, polar=np.True_) == associated_legendre(
+        3, 1, at=0.5, polar=True
     )

@@ -1,0 +1,20 @@
+/* Gallery: a responsive grid of figures. */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.gallery figure {
+  margin: 0;
+}
+
+.gallery img {
+  border-radius: 0.2rem;
+  background: #fff;
+}
+
+/* Long signatures of the API reference wrap instead of scrolling. */
+.doc-signature code {
+  white-space: pre-wrap;
+}

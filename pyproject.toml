@@ -53,6 +53,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Every optional dependency is imported lazily, only by the functions that need it; the
+# error message of a missing one names its extra. Everything: pip install "polyharmonics[all]"
 # Command line interface, plots and benchmarks: pip install "polyharmonics[cli]"
 cli = [
   # typer < 0.18 does not report missing arguments with click >= 8.2.
@@ -61,6 +63,52 @@ cli = [
   "matplotlib>=3.8",
   # `benchmark --check` compares against scipy.special.sph_harm_y (new in scipy 1.15).
   "scipy>=1.15",
+]
+# Comparisons with scipy.special (checks, accuracy, benchmarks) and the Lebedev rules of
+# orders 35-131 (scipy.integrate.lebedev_rule): pip install "polyharmonics[scipy]"
+scipy = [
+  "scipy>=1.15",
+]
+# Plots and animations with matplotlib (polyharmonics.plotting, SHCoeffs.plot):
+# pip install "polyharmonics[plot]"
+plot = [
+  "matplotlib>=3.8",
+]
+# Interactive 3D plots (plotting functions with backend="plotly"):
+# pip install "polyharmonics[plotly]"
+plotly = [
+  "plotly>=5",
+]
+# The notebook explorer polyharmonics.widgets.explore: pip install "polyharmonics[jupyter]"
+jupyter = [
+  "ipywidgets>=8",
+  "matplotlib>=3.8",
+]
+# The platform's standard directory for the opt-in disk cache (polyharmonics.cache):
+# pip install "polyharmonics[cache]"
+cache = [
+  "platformdirs>=4",
+]
+# Automatic detection of PyTorch, JAX, CuPy... arrays in the *_all functions (the array
+# API path also works without it when xp= is passed): pip install "polyharmonics[array-api]"
+array-api = [
+  "array-api-compat>=1.9",
+]
+# DataFrames of tables (polyharmonics.tables): pip install "polyharmonics[pandas]"
+pandas = [
+  "pandas>=2.0",
+]
+# Every extra above.
+all = [
+  "typer>=0.18",
+  "rich>=13.7",
+  "matplotlib>=3.8",
+  "scipy>=1.15",
+  "plotly>=5",
+  "ipywidgets>=8",
+  "platformdirs>=4",
+  "array-api-compat>=1.9",
+  "pandas>=2.0",
 ]
 
 [project.urls]
@@ -85,6 +133,10 @@ requires-poetry = ">=2.2"
 # Used by `make requirements` (poetry export was removed from Poetry 2 core).
 poetry-plugin-export = ">=1.8"
 
+# The docs group (below) is only installed on request: poetry install --with docs
+[tool.poetry.group.docs]
+optional = true
+
 # PEP 735 dependency groups (Poetry >= 2.2). Install everything for development with:
 #   poetry install --all-extras --with dev
 [dependency-groups]
@@ -95,10 +147,23 @@ dev = [
   # Test reference values: scipy < 1.17 returns the wrong sign for assoc_legendre_p at x = -1.
   "scipy>=1.17",
   "mpmath>=1.3",
+  # Tests of the optional features (the extras, at least at their floors).
+  "array-api-compat>=1.9",
+  "matplotlib>=3.8",
+  "pillow>=10.0",
+  "plotly>=5",
+  "ipywidgets>=8",
+  "platformdirs>=4",
+  "pandas>=2.0",
   "ruff>=0.17",
   "mypy>=1.10",
   "bandit>=1.7.10",
   "pre-commit>=4.0",
+]
+# Documentation site (MkDocs): poetry install --with docs
+docs = [
+  "mkdocs-material>=9.5",
+  "mkdocstrings[python]>=0.26",
 ]
 
 [tool.ruff]
@@ -167,7 +232,10 @@ show_error_codes = true
 pretty = true
 
 [[tool.mypy.overrides]]
-module = ["sympy.*", "scipy.*", "matplotlib.*"]
+module = [
+  "sympy.*", "scipy.*", "mpmath", "matplotlib.*", "array_api_compat",
+  "array_api_compat.*", "ipywidgets.*", "pandas.*", "platformdirs.*",
+]
 ignore_missing_imports = true
 
 [tool.bandit]

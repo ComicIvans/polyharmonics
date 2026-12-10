@@ -1,0 +1,3 @@
+# Hyperspherical harmonics
+
+::: polyharmonics.hyperspherical

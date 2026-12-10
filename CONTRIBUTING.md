@@ -49,6 +49,26 @@ The pre-commit hooks run ruff on the staged files on every commit.
 Plotting tests use the non-interactive `Agg` matplotlib backend (the Makefile sets
 `MPLBACKEND=Agg`).
 
+### Documentation
+
+The documentation site lives in `docs/` and is built with MkDocs Material and
+mkdocstrings (`mkdocs.yml`). Install its tools with `poetry install --all-extras --with
+dev,docs`, then:
+
+- `make docs`: build the site into `site/` in strict mode (any warning, such as a broken
+  link or anchor, fails the build).
+- `make docs-serve`: preview it with live reload at <http://127.0.0.1:8000/>.
+- `make docs-test`: run the examples of the pages as doctests
+  (`pytest docs --doctest-glob="*.md"`).
+- `make gallery`: redraw the gallery images in `docs/assets/gallery/` with
+  `docs/gen_gallery.py`, and commit them.
+
+The API reference is generated from the docstrings (Google style), so new public
+functions only need a docstring and, for a new module, a page in `docs/reference/` and an
+entry in the `nav` of `mkdocs.yml` and in `DOCUMENTED_MODULES` of `docs/griffe_roles.py`.
+The command reference is generated from the Typer application. The `docs` workflow builds
+the site on every pull request and deploys it to GitHub Pages on pushes to `main`.
+
 ### Dependencies
 
 The library itself only depends on numpy and sympy. Everything the command line interface
@@ -66,7 +86,8 @@ Before submitting your code please do the following steps:
 1. Add any changes you want.
 1. Add tests for the new changes (`tests/`), and keep the docstring examples correct: they are
    run as doctests.
-1. Edit the documentation if you have changed something significant.
+1. Edit the documentation (`README.md`, `CHANGELOG.md` and the pages in `docs/`) if you
+   have changed something significant, and check it with `make docs docs-test`.
 1. Run `make formatting` to format your changes.
 1. Run `make check` to make sure that formatting, lint, types, security and tests are okay.
 

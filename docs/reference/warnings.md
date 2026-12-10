@@ -1,0 +1,3 @@
+# Warnings
+
+::: polyharmonics.warnings

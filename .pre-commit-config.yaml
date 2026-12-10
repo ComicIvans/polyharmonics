@@ -9,6 +9,8 @@ repos:
     rev: v6.0.0
     hooks:
       - id: check-yaml
+        # mkdocs.yml uses !!python/name tags (Material emoji); check syntax only.
+        args: [--unsafe]
       - id: check-toml
       - id: check-merge-conflict
       - id: check-added-large-files

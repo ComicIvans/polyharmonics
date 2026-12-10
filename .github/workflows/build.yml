@@ -105,14 +105,14 @@ jobs:
           uv venv core
           uv pip install --python core --resolution ${{ matrix.resolution }} -r pyproject.toml
           uv pip install --python core --no-deps .
-          core/bin/python -c "import polyharmonics as p; print(p.__version__, p.legendre(3, eval=0.5))"
+          core/bin/python -c "import polyharmonics as p; print(p.__version__, p.legendre(3, at=0.5))"
           # Without the [cli] extra the command must explain how to install it (exit 1).
           if core/bin/polyharmonics --help; then exit 1; fi
       - name: Install with the [cli] extra and the test tools
         run: |
           uv venv full
           uv pip install --python full --resolution ${{ matrix.resolution }} \
-            -r pyproject.toml --extra cli \
+            -r pyproject.toml --extra cli --extra array-api \
             "pytest>=8.2" "hypothesis>=6.100" "scipy>=1.17" "mpmath>=1.3"
           uv pip install --python full --no-deps .
           uv pip list --python full

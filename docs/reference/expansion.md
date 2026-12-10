@@ -1,0 +1,3 @@
+# Expansions
+
+::: polyharmonics.expansion

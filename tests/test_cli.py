@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 pytest.importorskip("typer")
@@ -188,6 +189,15 @@ def test_spherical_harmonic():
         ["plot2d", "-l", "2", "--xlim", "1,0"],
         ["plot2d", "-a", "2"],
         ["plot2d", "-l", "2", "--save", "figure.unknown"],
+        ["plot2d", "-l", "2", "--style", "no-such-style"],
+        ["plot2d", "-l", "2", "--dpi", "0"],
+        ["plotsh", "1:2"],
+        ["plotsh", "2:1", "--part", "argument"],
+        ["plotsh", "2:1", "--geometry", "flat"],
+        ["plotsh", "2:1", "--map", "robinson"],
+        ["plotsh", "2:1", "--geometry", "sphere", "--map", "mollweide"],
+        ["plotsh", "2:1", "--real", "--part", "imag"],
+        ["plotsh", "2:1", "--style", "no-such-style"],
         ["plotbench", "missing"],
         ["benchmark", "spherical-harmonic", "1:1", "--eval", "1:2,3:4"],
         ["benchmark", "legendre", "2", "--check"],
@@ -244,6 +254,61 @@ def test_plotsh(tmp_path):
     assert result.exit_code == 0
     assert target.is_file()
     assert invoke("plotsh", "1:0", "--resolution", "20", "--no-show").exit_code == 0
+
+
+def test_plot_dpi_style_and_title(tmp_path):
+    image = pytest.importorskip("PIL.Image")
+    target = tmp_path / "legendre.png"
+    args = ["plot2d", "-l", "1,2", "-a", "3:1", "-o", str(target), "--dpi", "50"]
+    result = invoke(*args, "--style", "ggplot", "--title", "Legendre")
+    assert result.exit_code == 0, result.output
+    with image.open(target) as png:
+        assert png.info["dpi"] == pytest.approx((50, 50), abs=0.1)
+    # The style only applies while the figure is drawn and saved.
+    assert matplotlib.rcParams["axes.facecolor"] == "white"
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--part", "phase", "--geometry", "sphere"],
+        ["--part", "abs2", "--real"],
+        ["--map", "hammer", "--part", "imag"],
+        ["--map", "equirectangular", "--real", "--title", "S"],
+        ["--map", "mollweide", "--part", "phase", "--style", "dark_background"],
+    ],
+)
+def test_plotsh_render_modes(tmp_path, options):
+    target = tmp_path / "harmonics.pdf"
+    result = invoke("plotsh", "2:1,3:-2", "--resolution", "12", "-o", str(target), *options)
+    assert result.exit_code == 0, result.output
+    assert target.stat().st_size > 0
+
+
+def test_plotsh_draws_the_library_values(tmp_path, monkeypatch):
+    figures = []
+    real_close = plt.close
+
+    def close(fig=None):
+        figures.append(fig)
+        real_close(fig)
+
+    monkeypatch.setattr(plt, "close", close)
+    target = tmp_path / "map.png"
+    args = ["plotsh", "3:2", "--map", "equirectangular", "--real", "--resolution", "10"]
+    result = invoke(*args, "-o", str(target), "--title", "T")
+    assert result.exit_code == 0, result.output
+    (fig,) = figures
+    assert fig.get_suptitle() == "T"
+    ax = fig.axes[0]
+    assert ax.get_title() == "$S_{3}^{2}$"
+    special = pytest.importorskip("scipy.special")
+    edges = ax.collections[0].get_coordinates()
+    centers = 0.25 * (edges[1:, 1:] + edges[:-1, 1:] + edges[1:, :-1] + edges[:-1, :-1])
+    lon, lat = (np.radians(centers[..., i]) for i in (0, 1))
+    # S_3^2 = sqrt(2) Re Y_3^2 and Y_lib = (-1)^m sph_harm_y.
+    expected = np.sqrt(2) * special.sph_harm_y(3, 2, np.pi / 2 - lat, lon).real
+    np.testing.assert_allclose(ax.collections[0].get_array(), expected, atol=1e-13)
 
 
 def test_plotbench_legacy_csv(tmp_path, monkeypatch):
@@ -419,3 +484,35 @@ def test_invalid_mathtext_title_is_an_error_message(tmp_path):
     assert result.exit_code == 1, result.output
     assert "cannot render the figure" in result.output
     assert not (tmp_path / "t.png").exists()
+
+
+def test_closed_pipe_exits_quietly(monkeypatch):
+    # `polyharmonics ... | head`: the reader closes the pipe; no traceback, exit code 1.
+    import polyharmonics.__main__ as entry
+    import polyharmonics.cli.app as cli_app_module
+
+    silenced = []
+    monkeypatch.setattr(entry, "_silence_stdout", lambda: silenced.append(True))
+
+    def broken(**kwargs):
+        raise BrokenPipeError(32, "Broken pipe")
+
+    monkeypatch.setattr(cli_app_module, "app", broken)
+    with pytest.raises(SystemExit) as info:
+        entry.app()
+    assert info.value.code == 1 and silenced == [True]
+
+    def other(**kwargs):
+        raise PermissionError(13, "denied")
+
+    monkeypatch.setattr(cli_app_module, "app", other)
+    with pytest.raises(PermissionError):
+        entry.app()
+    assert entry._closed_stdout(BrokenPipeError(32, "Broken pipe"))
+    assert not entry._closed_stdout(FileNotFoundError(2, "missing"))
+
+
+def test_animate_force_help_names_the_output_option():
+    result = invoke("animate", "--help")
+    text = " ".join(result.output.replace("\u2502", " ").split())
+    assert "Overwrite the --output file if it exists." in text

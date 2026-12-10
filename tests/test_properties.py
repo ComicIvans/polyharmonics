@@ -35,15 +35,13 @@ def degree_and_order(draw, max_n):
 @given(n=st.integers(min_value=0, max_value=400), xv=unit)
 def test_legendre_bounded(n, xv):
     """``|P_n(x)| <= 1`` on [-1, 1]."""
-    assert abs(legendre(n, eval=xv)) <= 1.0 + 1e-13
+    assert abs(legendre(n, at=xv)) <= 1.0 + 1e-13
 
 
 @SETTINGS
 @given(n=st.integers(min_value=0, max_value=400), xv=unit)
 def test_legendre_parity(n, xv):
-    assert legendre(n, eval=-xv) == pytest.approx(
-        (-1) ** n * legendre(n, eval=xv), abs=1e-14
-    )
+    assert legendre(n, at=-xv) == pytest.approx((-1) ** n * legendre(n, at=xv), abs=1e-14)
 
 
 @SETTINGS
@@ -51,8 +49,8 @@ def test_legendre_parity(n, xv):
 def test_associated_legendre_parity(nm, xv):
     """``P_n^m(-x) = (-1)^(n+m) P_n^m(x)``."""
     n, m = nm
-    left = associated_legendre(n, m, eval=-xv)
-    right = (-1) ** (n + m) * associated_legendre(n, m, eval=xv)
+    left = associated_legendre(n, m, at=-xv)
+    right = (-1) ** (n + m) * associated_legendre(n, m, at=xv)
     assert left == pytest.approx(right, rel=1e-12, abs=1e-300)
 
 
@@ -64,8 +62,8 @@ def test_associated_legendre_polar_matches_cartesian(nm, t):
     Near the poles sqrt(1 - cos(θ)^2) is ill-conditioned, so they are left out.
     """
     n, m = nm
-    polar = associated_legendre(n, m, polar=True, eval=t)
-    cart = associated_legendre(n, m, eval=math.cos(t))
+    polar = associated_legendre(n, m, polar=True, at=t)
+    cart = associated_legendre(n, m, at=math.cos(t))
     # cos(θ) and sin(θ) are rounded differently in both paths: compare against the
     # size of the fully normalized function, sqrt((n+m)!/(n-m)!).
     scale = math.exp(0.5 * (math.lgamma(n + m + 1) - math.lgamma(n - m + 1)))
@@ -111,7 +109,7 @@ def test_associated_legendre_matches_scipy(nm, xv):
     scale = math.exp(0.5 * (math.lgamma(n + abs(m) + 1) - math.lgamma(n - abs(m) + 1)))
     if m < 0:
         scale = 1 / scale
-    got = associated_legendre(n, m, eval=xv)
+    got = associated_legendre(n, m, at=xv)
     assert got == pytest.approx(ref, rel=1e-10, abs=1e-12 * scale)
 
 
@@ -127,10 +125,10 @@ def test_associated_legendre_matches_scipy(nm, xv):
 def test_output_shape_matches_input(values, nm):
     n, m = nm
     for got in (
-        legendre(n, eval=values),
-        legendre(n, polar=True, eval=values),
-        associated_legendre(n, m, eval=values),
-        associated_legendre(n, m, polar=True, eval=values),
+        legendre(n, at=values),
+        legendre(n, polar=True, at=values),
+        associated_legendre(n, m, at=values),
+        associated_legendre(n, m, polar=True, at=values),
         spherical_harmonic(n, m, th=values, phi=values),
     ):
         if values.ndim == 0:
@@ -151,7 +149,7 @@ def _lambdified(n, m, polar):
 @given(n=st.integers(min_value=0, max_value=12), xv=st.floats(-3, 3))
 def test_legendre_symbolic_matches_numeric(n, xv):
     sym = float(legendre(n).subs(x, sympy.Float(xv, 30)))
-    assert legendre(n, eval=xv) == pytest.approx(sym, rel=1e-12, abs=1e-13)
+    assert legendre(n, at=xv) == pytest.approx(sym, rel=1e-12, abs=1e-13)
 
 
 @SETTINGS
@@ -159,7 +157,7 @@ def test_legendre_symbolic_matches_numeric(n, xv):
 def test_associated_legendre_symbolic_matches_numeric(nm, xv):
     n, m = nm
     sym = float(sympy.sympify(associated_legendre(n, m)).subs(x, sympy.Float(xv, 30)))
-    num = associated_legendre(n, m, eval=xv)
+    num = associated_legendre(n, m, at=xv)
     assert num == pytest.approx(sym, rel=1e-11, abs=1e-12)
 
 
@@ -169,7 +167,7 @@ def test_associated_legendre_polar_symbolic_matches_numeric(nm, t):
     """Holds for every real θ, not only θ in [0, π] (sin θ keeps its sign)."""
     n, m = nm
     sym = _lambdified(n, m, True)(t)
-    num = associated_legendre(n, m, polar=True, eval=t)
+    num = associated_legendre(n, m, polar=True, at=t)
     assert num == pytest.approx(float(sym), rel=1e-11, abs=1e-12)
 
 

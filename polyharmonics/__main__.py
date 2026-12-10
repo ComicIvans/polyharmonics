@@ -46,7 +46,51 @@ def app() -> None:
         )
         raise SystemExit(1) from None
     configure_stdio()
-    cli_app(prog_name="polyharmonics")
+    try:
+        cli_app(prog_name="polyharmonics")
+    except OSError as exc:
+        if not _closed_stdout(exc):
+            raise
+        # The reader of a pipe went away (``polyharmonics ... | head``): stop quietly,
+        # without a traceback or a failed flush at exit, as click does for EPIPE.
+        _silence_stdout()
+        raise SystemExit(1) from None
+
+
+def _closed_stdout(exc: OSError) -> bool:
+    """Whether ``exc`` comes from writing to a standard output whose reader closed.
+
+    That is a ``BrokenPipeError`` (``EPIPE``), or on Windows an ``EINVAL`` raised while
+    writing or flushing (the console renderer of rich and the C runtime report a closed
+    pipe that way) when the output is not a terminal.
+    """
+    import errno
+
+    if isinstance(exc, BrokenPipeError) or exc.errno == errno.EPIPE:
+        return True
+    if sys.platform != "win32" or exc.errno != errno.EINVAL:
+        return False
+    try:
+        if sys.stdout is None or sys.stdout.isatty():
+            return False
+    except (ValueError, OSError):
+        return True
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    name = tb.tb_frame.f_code.co_name if tb is not None else ""
+    return any(word in name for word in ("write", "flush", "print"))
+
+
+def _silence_stdout() -> None:
+    import os
+
+    try:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        os.close(devnull)
+    except (AttributeError, ValueError, OSError):  # pragma: no cover
+        pass
 
 
 if __name__ == "__main__":

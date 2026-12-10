@@ -82,7 +82,7 @@ def test_symbolic_matches_rodrigues(n):
     "n", [0, 1, 2, 3, 4, 5, 10, 25, 50, 100, 200, 500, 1000], ids=lambda n: f"n{n}"
 )
 def test_numeric_matches_scipy(n):
-    got = legendre(n, eval=X_GRID)
+    got = legendre(n, at=X_GRID)
     ref = sp.eval_legendre(n, X_GRID)
     assert isinstance(got, np.ndarray)
     assert got.dtype == np.float64
@@ -94,24 +94,24 @@ def test_numeric_matches_scipy(n):
 @pytest.mark.parametrize("n", [0, 1, 2, 3, 10, 101, 1000, 5000], ids=lambda n: f"n{n}")
 def test_numeric_endpoints(n):
     """``P_n(1) = 1``, ``P_n(-1) = (-1)^n`` and ``P_n(0) = 0`` for odd n, exactly."""
-    np.testing.assert_array_equal(legendre(n, eval=[1.0, -1.0]), [1.0, (-1.0) ** n])
+    np.testing.assert_array_equal(legendre(n, at=[1.0, -1.0]), [1.0, (-1.0) ** n])
     np.testing.assert_array_equal(
-        legendre(n, polar=True, eval=[0.0, np.pi]), [1.0, (-1.0) ** n]
+        legendre(n, polar=True, at=[0.0, np.pi]), [1.0, (-1.0) ** n]
     )
     if n % 2 == 1:
-        assert legendre(n, eval=0.0) == 0.0
+        assert legendre(n, at=0.0) == 0.0
 
 
 @pytest.mark.parametrize("n", [0, 1, 2, 7, 30], ids=lambda n: f"n{n}")
 def test_numeric_outside_unit_interval(n):
     # Legendre polynomials are polynomials: any real x is valid.
     pts = np.array([-3.0, -1.5, 1.25, 2.0])
-    np.testing.assert_allclose(legendre(n, eval=pts), sp.eval_legendre(n, pts), rtol=1e-12)
+    np.testing.assert_allclose(legendre(n, at=pts), sp.eval_legendre(n, pts), rtol=1e-12)
 
 
 @pytest.mark.parametrize("n", [0, 1, 3, 10, 100, 1000], ids=lambda n: f"n{n}")
 def test_polar_numeric_matches_scipy(n):
-    got = legendre(n, polar=True, eval=TH_GRID)
+    got = legendre(n, polar=True, at=TH_GRID)
     # Rounding of cos(θ) is amplified by |P_n'| <= n^2 / 2.
     atol = 1e-13 + 2e-16 * n**2
     np.testing.assert_allclose(got, sp.eval_legendre(n, np.cos(TH_GRID)), rtol=0, atol=atol)
@@ -121,7 +121,7 @@ def test_polar_numeric_matches_scipy(n):
 def test_polar_symbolic_matches_polar_numeric(n):
     f = sympy.lambdify(th, legendre(n, polar=True), "numpy")
     sym = np.broadcast_to(np.asarray(f(TH_GRID), dtype=float), TH_GRID.shape)
-    np.testing.assert_allclose(legendre(n, polar=True, eval=TH_GRID), sym, atol=1e-13)
+    np.testing.assert_allclose(legendre(n, polar=True, at=TH_GRID), sym, atol=1e-13)
 
 
 @pytest.mark.parametrize(
@@ -131,10 +131,10 @@ def test_polar_symbolic_matches_polar_numeric(n):
 )
 @pytest.mark.parametrize("n", [0, 1, 5], ids=lambda n: f"n{n}")
 def test_scalar_returns_python_float(n, value):
-    got = legendre(n, eval=value)
+    got = legendre(n, at=value)
     assert type(got) is float
     assert got == pytest.approx(sp.eval_legendre(n, float(value)), abs=1e-15)
-    assert type(legendre(n, polar=True, eval=value)) is float
+    assert type(legendre(n, polar=True, at=value)) is float
 
 
 @pytest.mark.parametrize(
@@ -150,7 +150,7 @@ def test_scalar_returns_python_float(n, value):
 )
 @pytest.mark.parametrize("n", [0, 1, 6], ids=lambda n: f"n{n}")
 def test_array_shape_preserved(n, value):
-    got = legendre(n, eval=value)
+    got = legendre(n, at=value)
     arr = np.asarray(value, dtype=float)
     assert isinstance(got, np.ndarray)
     assert got.dtype == np.float64
@@ -161,8 +161,8 @@ def test_array_shape_preserved(n, value):
 def test_numeric_does_not_modify_input():
     pts = np.array([0.1, 0.2, 0.3])
     copy = pts.copy()
-    legendre(5, eval=pts)
-    legendre(5, polar=True, eval=pts)
+    legendre(5, at=pts)
+    legendre(5, polar=True, at=pts)
     np.testing.assert_array_equal(pts, copy)
 
 
@@ -170,7 +170,7 @@ def test_orthogonality_quadrature():
     """``∫ P_k P_l dx = 2/(2l+1) δ_kl`` (64 Gauss-Legendre nodes: exact for k + l < 128)."""
     nodes, weights = np.polynomial.legendre.leggauss(64)
     degrees = np.arange(50)
-    vals = np.array([legendre(int(k), eval=nodes) for k in degrees])
+    vals = np.array([legendre(int(k), at=nodes) for k in degrees])
     gram = (vals * weights) @ vals.T
     np.testing.assert_allclose(gram, np.diag(2 / (2 * degrees + 1)), rtol=0, atol=1e-13)
 
@@ -178,10 +178,8 @@ def test_orthogonality_quadrature():
 @pytest.mark.parametrize("n", [1, 2, 9, 100, 999], ids=lambda n: f"n{n}")
 def test_bonnet_recurrence(n):
     """``(n+1) P_{n+1} = (2n+1) x P_n - n P_{n-1}``."""
-    left = (n + 1) * legendre(n + 1, eval=X_GRID)
-    right = (2 * n + 1) * X_GRID * legendre(n, eval=X_GRID) - n * legendre(
-        n - 1, eval=X_GRID
-    )
+    left = (n + 1) * legendre(n + 1, at=X_GRID)
+    right = (2 * n + 1) * X_GRID * legendre(n, at=X_GRID) - n * legendre(n - 1, at=X_GRID)
     np.testing.assert_allclose(left, right, rtol=0, atol=1e-13 * n)
 
 
@@ -216,19 +214,19 @@ def test_variant_symbolic(variant, max_n):
 def test_variant_numeric(variant, max_n):
     fun = VARIANTS[variant]
     for n in range(max_n + 1):
-        got = fun(n, eval=X_GRID)
+        got = fun(n, at=X_GRID)
         assert isinstance(got, np.ndarray)
         assert got.shape == X_GRID.shape
         np.testing.assert_allclose(
             got, sp.eval_legendre(n, X_GRID), rtol=0, atol=1e-11, err_msg=f"n={n}"
         )
 
-        scalar = fun(n, eval=0.37)
+        scalar = fun(n, at=0.37)
         assert type(scalar) is float
         assert scalar == pytest.approx(sp.eval_legendre(n, 0.37), abs=1e-12), f"n={n}"
 
         grid2d = X_GRID[:12].reshape(3, 4)
-        assert fun(n, eval=grid2d).shape == (3, 4)
+        assert fun(n, at=grid2d).shape == (3, 4)
 
 
 def test_store_reset():

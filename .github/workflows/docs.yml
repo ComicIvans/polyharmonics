@@ -1,0 +1,71 @@
+name: docs
+
+# Builds the documentation site (MkDocs Material + mkdocstrings) in strict mode on every
+# pull request, and deploys it to GitHub Pages on pushes to main (and manual runs on main).
+# The repository must use "GitHub Actions" as the source of its Pages site
+# (Settings > Pages).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Superseded pull request builds are cancelled; pushes to main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  POETRY_VERSION: "2.5.2"
+  MPLBACKEND: Agg
+  PYTHONUTF8: "1"
+  NO_MKDOCS_2_WARNING: "1"
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Poetry
+        run: pipx install "poetry==${POETRY_VERSION}"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: poetry
+      # The extras are needed: the API reference imports every module and the CLI
+      # reference is generated from the Typer application.
+      - name: Install dependencies
+        run: poetry install --all-extras --with dev,docs --no-interaction
+      - name: Run the examples of the documentation pages
+        run: poetry run pytest docs --doctest-glob="*.md" -p no:cacheprovider
+      - name: Build the site (any warning fails)
+        run: poetry run mkdocs build --strict
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # Never cancel a deployment half-way; queue the next one instead.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

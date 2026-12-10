@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import io
 import os
 import sys
+from collections.abc import Iterator
 from enum import StrEnum
 from pathlib import Path
 from types import ModuleType
@@ -86,6 +88,88 @@ def print_result(text: str, color: Color | None = None) -> None:
     """Print a result verbatim (no markup, no highlighting, no hard wrapping)."""
     style = f"bold {color.value}" if color is not None else "bold"
     console.print(text, style=style, markup=False, highlight=False, soft_wrap=True)
+
+
+class _State:
+    """Options of the main command shared by every command."""
+
+    quiet: bool = False
+
+
+state = _State()
+
+
+def set_quiet(quiet: bool) -> None:
+    """``--quiet``: no progress spinners, timings or notes on standard error."""
+    state.quiet = quiet
+
+
+def warn(message: str) -> None:
+    """Print a warning to standard error (errors are always printed, warnings too)."""
+    err_console.print(f"[bold yellow]Warning:[/] {escape(message)}", soft_wrap=True)
+
+
+def note(message: str) -> None:
+    """Print an informative message to standard error, unless ``--quiet``."""
+    if not state.quiet:
+        err_console.print(message, markup=False, highlight=False, soft_wrap=True)
+
+
+@contextlib.contextmanager
+def status(message: str) -> Iterator[None]:
+    """A progress spinner on standard error (nothing with ``--quiet``)."""
+    if state.quiet:
+        yield
+        return
+    with err_console.status(message, spinner="dots"):
+        yield
+
+
+@contextlib.contextmanager
+def show_warnings() -> Iterator[None]:
+    """Print the Python warnings raised inside the block as ``Warning:`` lines."""
+    import warnings
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        yield
+    seen: set[str] = set()
+    for item in caught:
+        text = str(item.message)
+        if text not in seen:
+            seen.add(text)
+            warn(text)
+
+
+# Phrases of the library's error messages written in Python syntax, and their CLI form.
+_CLI_PHRASES = (
+    (
+        "use polar=True to pass angles, or branch_cut=3 for |x| > 1",
+        "use --polar to pass angles, or --branch-cut 3 for |x| > 1",
+    ),
+    ("use polar=True to pass angles", "use --polar to pass angles"),
+    ("use polar=True for angles", "use --polar for angles"),
+    ("the points in at must", "the points of --at must"),
+    ("or diff_n > 0", "or --diff > 0"),
+)
+
+
+def usage_error(exc: BaseException, hint: str) -> typer.BadParameter:
+    """A usage error (exit code 2) from a library exception, in CLI terms.
+
+    The messages of the library name its keyword arguments (``polar=True``,
+    ``backend='mpmath'``, ``format=...``); here they name the command line options,
+    and the error points at the option concerned.
+    """
+    text = str(exc)
+    if text.startswith("dps only applies to backend='mpmath'"):
+        return typer.BadParameter("--dps needs --backend mpmath.", param_hint="'--dps'")
+    if "; pass format=... (one of " in text:
+        text = text.replace("; pass format=... (one of ", "; pass --format (one of ")
+        return typer.BadParameter(text, param_hint="'--format'")
+    for python, cli in _CLI_PHRASES:
+        text = text.replace(python, cli)
+    return typer.BadParameter(text, param_hint=hint)
 
 
 def error(message: str, code: int = 1) -> typer.Exit:

@@ -1,0 +1,210 @@
+# Documentation site (MkDocs Material + mkdocstrings).
+#   make docs                    build the site into site/ (strict: any warning fails)
+#   poetry run mkdocs serve      live preview at http://127.0.0.1:8000/
+# Install the tools with: poetry install --all-extras --with docs
+site_name: polyharmonics
+site_description: Orthogonal polynomials on the unit sphere, symbolic and numeric.
+site_author: Iván Salido Cobo
+site_url: https://comicivans.github.io/polyharmonics/
+repo_url: https://github.com/ComicIvans/polyharmonics
+repo_name: ComicIvans/polyharmonics
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2024-2026 Iván Salido Cobo, BSD-3-Clause license
+
+strict: true
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+# The helper scripts and the doctest configuration live next to the pages but are not
+# part of the site.
+exclude_docs: |
+  *.py
+  __pycache__/
+
+hooks:
+  - docs/hooks.py
+
+theme:
+  name: material
+  language: en
+  icon:
+    repo: fontawesome/brands/github
+    logo: material/sphere
+  favicon: assets/favicon.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: deep orange
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: deep orange
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - content.action.edit
+    - content.code.copy
+    - navigation.indexes
+    - navigation.sections
+    - navigation.tabs
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - search.suggest
+    - toc.follow
+
+plugins:
+  - search
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [.]
+          inventories:
+            - https://docs.python.org/3/objects.inv
+            - https://numpy.org/doc/stable/objects.inv
+          options:
+            extensions:
+              - docs/griffe_roles.py:SphinxRoles
+            docstring_style: google
+            # The docstrings document related parameters together ("th, phi: ..."), which
+            # griffe would report as unknown parameters without a type.
+            docstring_options:
+              warn_unknown_params: false
+              warn_missing_types: false
+            docstring_section_style: table
+            filters: public
+            members_order: source
+            group_by_category: true
+            heading_level: 2
+            show_root_heading: true
+            show_root_full_path: false
+            show_root_toc_entry: false
+            show_source: false
+            show_if_no_docstring: true
+            show_signature_annotations: true
+            separate_signature: true
+            signature_crossrefs: true
+            show_overloads: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            merge_init_into_class: true
+            summary: true
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: [.]
+      check_paths: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+
+extra_css:
+  - stylesheets/extra.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/ComicIvans/polyharmonics
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/polyharmonics/
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - User guide:
+      - guide/index.md
+      - Core functions: guide/core.md
+      - All degrees and derivatives: guide/all-degrees.md
+      - Precision, backends and branch cuts: guide/precision.md
+      - Quadrature: guide/quadrature.md
+      - Expansions and series: guide/expansions.md
+      - Zonal harmonics and Funk-Hecke: guide/zonal.md
+      - Coupling and rotations: guide/coupling-rotations.md
+      - Harmonic polynomials: guide/harmonic-polynomials.md
+      - Vector, spin and hyperspherical harmonics: guide/vector-spin-hyperspherical.md
+      - Zernike polynomials: guide/zernike.md
+      - Gegenbauer, Jacobi and Legendre Q: guide/other-families.md
+      - Export, code generation and tables: guide/export-tables.md
+      - Plotting and widgets: guide/plotting.md
+      - Verification: guide/verification.md
+      - Applications: guide/applications.md
+      - Object-oriented API: guide/objects.md
+      - Disk cache: guide/cache.md
+  - Conventions: conventions.md
+  - Mathematical background: background.md
+  - Gallery: gallery.md
+  - Command line:
+      - cli/index.md
+      - Benchmarks: cli/benchmark.md
+      - Reference: cli/reference.md
+  - API reference:
+      - reference/index.md
+      - Core:
+          - reference/legendre_polynomials.md
+          - reference/associated_legendre_functions.md
+          - reference/spherical_harmonics.md
+          - reference/all_degrees.md
+          - reference/conventions.md
+          - reference/symbols.md
+          - reference/warnings.md
+          - reference/cache.md
+      - Other families:
+          - reference/gegenbauer_polynomials.md
+          - reference/jacobi_polynomials.md
+          - reference/legendre_second_kind.md
+          - reference/zernike_polynomials.md
+          - reference/harmonic_polynomials.md
+          - reference/vector_harmonics.md
+          - reference/spin_harmonics.md
+          - reference/hyperspherical.md
+      - Analysis on the sphere:
+          - reference/quadrature.md
+          - reference/expansion.md
+          - reference/series.md
+          - reference/zonal.md
+      - Coupling and rotations:
+          - reference/coupling.md
+          - reference/rotations.md
+      - Applications and objects:
+          - reference/applications.md
+          - reference/objects.md
+      - Export and tables:
+          - reference/export.md
+          - reference/tables.md
+      - Plots:
+          - reference/plotting.md
+          - reference/widgets.md
+      - Verification:
+          - reference/checks.md
+          - reference/accuracy.md
+  - Changelog: changelog.md

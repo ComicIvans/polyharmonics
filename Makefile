@@ -5,6 +5,8 @@
 POETRY ?= poetry
 RUN := $(POETRY) run
 export MPLBACKEND ?= Agg
+# Hide the end-of-life notice that recent Material for MkDocs releases print.
+export NO_MKDOCS_2_WARNING ?= 1
 
 .DEFAULT_GOAL := help
 
@@ -21,6 +23,10 @@ help:
 	@echo "  test                Run the tests and doctests with coverage"
 	@echo "  coverage-html       Run the tests and write an HTML coverage report to htmlcov/"
 	@echo "  check               Everything CI runs: lint + test"
+	@echo "  docs                Build the documentation site into site/ (strict: warnings fail)"
+	@echo "  docs-serve          Serve the documentation with live reload at http://127.0.0.1:8000/"
+	@echo "  docs-test           Run the examples of the documentation pages as doctests"
+	@echo "  gallery             Redraw the gallery images in docs/assets/gallery/"
 	@echo "  build               Build the sdist and the wheel into dist/"
 	@echo "  lock                Update poetry.lock to the latest compatible versions"
 	@echo "  requirements        Regenerate requirements.txt from poetry.lock"
@@ -88,6 +94,24 @@ coverage-html:
 .PHONY: check
 check: lint test
 
+#* Documentation
+# Needs the docs group: poetry install --all-extras --with dev,docs
+.PHONY: docs
+docs:
+	$(RUN) mkdocs build --strict
+
+.PHONY: docs-serve
+docs-serve:
+	$(RUN) mkdocs serve
+
+.PHONY: docs-test
+docs-test:
+	$(RUN) pytest docs --doctest-glob="*.md" -p no:cacheprovider
+
+.PHONY: gallery
+gallery:
+	$(RUN) python docs/gen_gallery.py
+
 #* Build
 .PHONY: build
 build: build-remove
@@ -117,7 +141,7 @@ pytestcache-remove:
 
 .PHONY: build-remove
 build-remove:
-	rm -rf build/ dist/
+	rm -rf build/ dist/ site/
 
 .PHONY: cleanup
 cleanup: pycache-remove dsstore-remove mypycache-remove ipynbcheckpoints-remove pytestcache-remove build-remove

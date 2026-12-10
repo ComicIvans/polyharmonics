@@ -1,0 +1,3 @@
+# Accuracy
+
+::: polyharmonics.accuracy

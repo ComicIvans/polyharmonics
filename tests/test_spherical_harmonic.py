@@ -214,6 +214,64 @@ def test_negative_order_is_conjugate_symbolic(n):
         assert sympy.simplify(neg - (-1) ** m * sympy.conjugate(pos)) == 0, m
 
 
+def _sphere_integral(expr):
+    """Exact integral of ``expr`` over the unit sphere (φ first, then θ)."""
+    over_phi = sympy.integrate(sympy.expand(expr), (phi, 0, 2 * pi))
+    return sympy.simplify(sympy.integrate(over_phi * sin(th), (th, 0, pi)))
+
+
+@pytest.mark.parametrize(
+    ("n", "m"),
+    [(0, 0), (1, 0), (1, 1), (1, -1), (2, 1), (2, -2), (3, 2)],
+    ids=lambda v: str(v),
+)
+def test_symbolic_unit_norm_exact(n, m):
+    """With real symbols, ``∫ Y conj(Y) dΩ = 1`` exactly (sympy integration)."""
+    y = symbolic(n, m)
+    assert _sphere_integral(y * sympy.conjugate(y)) == 1
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [((1, 1), (2, 1)), ((1, 0), (2, 0)), ((2, 1), (2, -1)), ((2, 2), (3, 2))],
+    ids=str,
+)
+def test_symbolic_orthogonality_exact(first, second):
+    y1, y2 = symbolic(*first), symbolic(*second)
+    assert _sphere_integral(y1 * sympy.conjugate(y2)) == 0
+
+
+def test_symbolic_real_part_closed_form():
+    """``Re Y_1^1 = sqrt(6) sin θ cos φ / (4 sqrt(π))`` (no Condon-Shortley phase)."""
+    expected = sqrt(6) * sin(th) * cos(phi) / (4 * sqrt(pi))
+    assert sympy.simplify(sympy.re(symbolic(1, 1))) == expected
+    # Re Y_2^1, with P_2^1 = 3 sin θ cos θ.
+    assert (
+        sympy.simplify(
+            sympy.re(symbolic(2, 1))
+            - sqrt(Integer(5) / (24 * pi)) * 3 * sin(th) * cos(th) * cos(phi)
+        )
+        == 0
+    )
+    # Y_2^{-2} = sqrt(5/(4π) 4!) P_2^{-2} e^{-2iφ} with P_2^{-2} = sin²θ / 8.
+    assert (
+        sympy.simplify(
+            sympy.im(symbolic(2, -2)) + sqrt(30 / pi) * sin(th) ** 2 * sin(2 * phi) / 8
+        )
+        == 0
+    )
+
+
+@pytest.mark.parametrize("n", range(0, 6), ids=lambda n: f"n{n}")
+def test_theta_alias_symbolic_and_numeric(n):
+    t = np.linspace(-1.0, 4.0, 7)
+    for m in range(-n, n + 1):
+        np.testing.assert_array_equal(
+            spherical_harmonic(n, m, theta=t, phi=0.3),
+            spherical_harmonic(n, m, th=t, phi=0.3),
+        )
+
+
 def test_azimuthal_dependence():
     """``Y_n^m(θ, φ) = Y_n^m(θ, 0) e^{imφ}``: the azimuthal phase has the sign of m."""
     t = TH_IN[1:-1:7]
@@ -324,3 +382,39 @@ def test_very_high_order_seed_does_not_underflow(n, m, theta):
     value = spherical_harmonic(n, m, theta, 0.0)
     assert value.real == pytest.approx(_normalized_reference(n, m, theta), rel=1e-9)
     assert abs(value) <= np.sqrt((2 * n + 1) / (4 * np.pi))
+
+
+def test_unnormalized_overflow_gives_no_nan():
+    # P_170^170(cos 1) is beyond the float range (inf). The phase must be applied part by
+    # part: inf * e^{i 0} is inf + 0j (not inf + nan j), and inf * sin(0) is 0.
+    import warnings
+
+    from polyharmonics import real_spherical_harmonic, surface_gradient
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        y = spherical_harmonic(170, 170, 1.0, 0.0, normalization="unnormalized")
+        assert y.real == math.inf and y.imag == 0
+        y = spherical_harmonic(170, -170, 1.0, 0.0, normalization="unnormalized")
+        assert y.imag == 0 and np.isfinite(y.real)  # (n-m)!/(n+m)! keeps it finite
+        s = real_spherical_harmonic(170, -170, 1.0, 0.0, normalization="unnormalized")
+        assert s == 0.0
+        s = real_spherical_harmonic(170, 170, 1.0, 0.0, normalization="unnormalized")
+        assert s == math.inf
+        for value in spherical_harmonic(
+            170, 170, [1.0, 2.0], [0.0, 0.0], normalization="unnormalized", diff_n=2
+        ):
+            assert not np.any(np.isnan(value)) and np.all(value.imag == 0)
+        for value in real_spherical_harmonic(
+            170, -170, [1.0, 2.0], 0.0, normalization="unnormalized", diff_n=2
+        ):
+            np.testing.assert_array_equal(value, 0.0)
+        for real in (False, True):
+            for m in (170, -170):
+                gradient = surface_gradient(
+                    170, m, 1.0, 0.0, real=real, normalization="unnormalized"
+                )
+                assert not np.any(np.isnan(gradient))
+        # e_φ component of Y_170^170 at φ = 0: i m P / sin θ, purely imaginary.
+        _, d_phi = surface_gradient(170, 170, 1.0, 0.0, normalization="unnormalized")
+        assert d_phi.real == 0 and d_phi.imag == math.inf
