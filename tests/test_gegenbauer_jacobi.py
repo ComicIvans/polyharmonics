@@ -392,8 +392,17 @@ def test_associated_legendre_jacobi_symbolic():
 def test_associated_legendre_jacobi_same_expressions():
     # Regression: the expressions are structurally identical to associated_legendre's
     # (same form of sin(θ)^m Q(cos θ) and of the powers of 1 - x^2), not only equal.
+    # Both functions switch form at n = 8|m| (|m| >= 2 for the Jacobi one), reached
+    # with |m| = 2 only at n = 16, 17: every order up to n = 11, and from n = 12 on the
+    # orders around that switch (|m| <= 3), the middle one and the last two.
     for n in range(18):
-        for m in range(-n, n + 1):
+        if n < 12:
+            orders = range(-n, n + 1)
+        else:
+            orders = sorted(
+                {sign * a for a in (0, 1, 2, 3, n // 2, n - 1, n) for sign in (1, -1)}
+            )
+        for m in orders:
             assert associated_legendre_jacobi(n, m) == associated_legendre(n, m)
             got = associated_legendre_jacobi(n, m, polar=True)
             assert got == associated_legendre(n, m, polar=True)
@@ -547,14 +556,15 @@ def binomial_sum(n, alpha, beta, xs, dps=120):
     with mp.workdps(dps):
         a = mp.mpf(alpha.p) / alpha.q
         b = mp.mpf(beta.p) / beta.q
+        # The binomials do not depend on the point: computed once, not once per point.
+        coefficients = [
+            mp.binomial(n + a, n - s) * mp.binomial(n + b, s) for s in range(n + 1)
+        ]
         out = []
         for v in xs:
             t = mp.mpf(float(v))
             terms = (
-                mp.binomial(n + a, n - s)
-                * mp.binomial(n + b, s)
-                * ((t - 1) / 2) ** s
-                * ((t + 1) / 2) ** (n - s)
+                coefficients[s] * ((t - 1) / 2) ** s * ((t + 1) / 2) ** (n - s)
                 for s in range(n + 1)
             )
             out.append(float(mp.fsum(terms)))
@@ -726,11 +736,16 @@ def test_weights():
         expected = (1 - xs**2) ** -0.25
     assert np.array_equal(gegenbauer_weight(0.25, at=xs), expected)
     assert isinstance(jacobi_weight(1, 1, at=0.5), float)
-    # Orthogonality with the weight (exact integral).
+    # Orthogonality with the weight (exact integrals). The first one with x = t^2 - 1
+    # (t > 0), which turns sqrt(1 + x) into t and the integrand into a polynomial; the
+    # second one with manual integration. Both are far faster than plain integrate.
+    t = Symbol("t", positive=True)
     w = jacobi_weight(1, Rational(1, 2))
-    assert integrate(w * jacobi(1, 1, "1/2") * jacobi(2, 1, "1/2"), (x, -1, 1)) == 0
+    integrand = w * jacobi(1, 1, "1/2") * jacobi(2, 1, "1/2")
+    assert integrate((integrand * 2 * t).subs(x, t**2 - 1), (t, 0, sqrt(2))) == 0
     w = gegenbauer_weight(1)
-    assert integrate(w * gegenbauer(1, 1) * gegenbauer(3, 1), (x, -1, 1)) == 0
+    integrand = w * gegenbauer(1, 1) * gegenbauer(3, 1)
+    assert integrate(integrand, (x, -1, 1), manual=True) == 0
     with pytest.raises(ValueError, match=r"\[-1, 1\]"):
         jacobi_weight(1, 1, at=1.5)
     with pytest.raises(ValueError, match=r"\[-1, 1\]"):

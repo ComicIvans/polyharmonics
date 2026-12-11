@@ -110,19 +110,25 @@ def _mp_legendre_pair(n, t):
 
 
 def test_gauss_legendre_large_n_ulp_accuracy():
-    """n = 500 against a 30-digit Newton refinement written independently here."""
+    """n = 500 against a 30-digit Newton refinement written independently here.
+
+    From a double within a few ulps, one Newton step already lands within 1e-20 of the
+    root (quadratic convergence); the weights use P_n, P_{n-1} at that refined node
+    (relative change ~1e-24 against three steps, far below the asserted 2e-14), and a
+    second step refines the node (same nodes as three steps to 1e-30).
+    """
     n = 500
     x, w = gauss_legendre(n)
     xr, wr = [], []
     with mpmath.workdps(30):
         for v in x[n // 2 :]:
             t = mpmath.mpf(float(v))
-            for _ in range(3):
-                pn, pm = _mp_legendre_pair(n, t)
-                t -= pn * (1 - t * t) / (n * (pm - t * pn))
             pn, pm = _mp_legendre_pair(n, t)
-            xr.append(float(t))
+            t -= pn * (1 - t * t) / (n * (pm - t * pn))
+            pn, pm = _mp_legendre_pair(n, t)
             wr.append(float(2 * (1 - t * t) / (n * (pm - t * pn)) ** 2))
+            t -= pn * (1 - t * t) / (n * (pm - t * pn))
+            xr.append(float(t))
     xr_a, wr_a = np.array(xr), np.array(wr)
     assert np.max(np.abs(x[n // 2 :] - xr_a) / np.spacing(xr_a)) <= 2.0
     np.testing.assert_allclose(w[n // 2 :], wr_a, rtol=2e-14)

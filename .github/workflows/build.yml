@@ -70,8 +70,9 @@ jobs:
           cache: poetry
       - name: Install dependencies
         run: poetry install --all-extras --with dev --no-interaction
+      # In parallel with pytest-xdist (one worker per CPU); pytest-cov combines the data.
       - name: Run tests and doctests with coverage
-        run: poetry run pytest --cov --cov-report=term-missing --cov-report=xml
+        run: poetry run pytest -n auto --cov --cov-report=term-missing --cov-report=xml
       - name: Upload coverage report
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
         uses: actions/upload-artifact@v7
@@ -113,10 +114,10 @@ jobs:
           uv venv full
           uv pip install --python full --resolution ${{ matrix.resolution }} \
             -r pyproject.toml --extra cli --extra array-api \
-            "pytest>=8.2" "hypothesis>=6.100" "scipy>=1.17" "mpmath>=1.3"
+            "pytest>=8.2" "pytest-xdist>=3.6" "hypothesis>=6.100" "scipy>=1.17" "mpmath>=1.3"
           uv pip install --python full --no-deps .
           uv pip list --python full
           full/bin/polyharmonics --help
           full/bin/polyharmonics legendre 3
       - name: Run the tests with the freshly resolved dependencies
-        run: full/bin/python -m pytest -p no:cacheprovider
+        run: full/bin/python -m pytest -p no:cacheprovider -n auto

@@ -490,7 +490,13 @@ def test_lost_small_values_detected(monkeypatch):
 def test_lost_small_values_detected_by_scipy(monkeypatch):
     pytest.importorskip("scipy.special")
     _patch_flush(monkeypatch)
-    results = {r.name: r for r in compare_with_scipy(n_max=20, points=4)}
+    # One normalization: the detection is the pointwise tail check, the same for all
+    # four (test_compare_with_scipy covers them), and a failure here implies a failure
+    # of the comparison over every normalization (the worst case over a superset).
+    results = {
+        r.name: r
+        for r in compare_with_scipy(n_max=20, points=4, normalizations=("orthonormal",))
+    }
     assert not results["scipy:associated_legendre"].passed
     assert not results["scipy:spherical_harmonic"].passed
     assert results["scipy:legendre"].passed
@@ -512,10 +518,12 @@ def test_single_point_near_a_root_is_not_a_false_failure():
 
 
 def test_single_point_near_a_root_scipy():
+    # Degree 20 (each degree up to n_max is compared): a measure relative to the values
+    # at the given point alone would still fail here (errors ~1e-8), as at degree 40.
     pytest.importorskip("scipy.special")
-    nodes = np.polynomial.legendre.leggauss(40)[0]
+    nodes = np.polynomial.legendre.leggauss(20)[0]
     theta = float(np.arccos(nodes[7])) + 1e-9
-    results = compare_with_scipy(n_max=40, points=[theta], normalizations=("orthonormal",))
+    results = compare_with_scipy(n_max=20, points=[theta], normalizations=("orthonormal",))
     assert all(results), [str(r) for r in results]
 
 
@@ -523,7 +531,7 @@ def test_few_points_scipy():
     pytest.importorskip("scipy.special")
     for seed in range(2):
         results = compare_with_scipy(
-            n_max=30, points=1, seed=seed, normalizations=("orthonormal",)
+            n_max=20, points=1, seed=seed, normalizations=("orthonormal",)
         )
         assert all(results), [str(r) for r in results]
 

@@ -574,12 +574,21 @@ def test_store_thread_safety():
         results = [r for rs in pool.map(work, chunks) for r in rs]
 
     assert len(results) == len(tasks)
+    # Every distinct expression is checked once: each task runs twice and the store
+    # entries repeat results of the threads (identical expressions compare alike).
+    checked = set()
+
+    def check(expr, n, m):
+        if (n, m, expr) not in checked:
+            assert_exact(expr, n, m)
+            checked.add((n, m, expr))
+
     for n, m, dfn, rec in results:
-        assert_exact(dfn, n, m)
-        assert_exact(rec, n, m)
+        check(dfn, n, m)
+        check(rec, n, m)
     for n, funs in ass_legendre_store.recursion.items():
         for i, fun in enumerate(funs):
-            assert_exact(fun, n, i)
+            check(fun, n, i)
     ass_legendre_store.reset()
 
 

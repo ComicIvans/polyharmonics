@@ -5,6 +5,9 @@
 POETRY ?= poetry
 RUN := $(POETRY) run
 export MPLBACKEND ?= Agg
+# pytest-xdist workers for `make test`, `make coverage-html` and `make docs-test`: auto
+# (one per CPU), a number, or 0 to run the tests in a single process.
+PYTEST_WORKERS ?= auto
 # Hide the end-of-life notice that recent Material for MkDocs releases print.
 export NO_MKDOCS_2_WARNING ?= 1
 
@@ -20,7 +23,7 @@ help:
 	@echo "  lint                ruff + mypy + bandit"
 	@echo "  typecheck           Static type check with mypy"
 	@echo "  security            Security scan with bandit"
-	@echo "  test                Run the tests and doctests with coverage"
+	@echo "  test                Run the tests and doctests in parallel with coverage"
 	@echo "  coverage-html       Run the tests and write an HTML coverage report to htmlcov/"
 	@echo "  check               Everything CI runs: lint + test"
 	@echo "  docs                Build the documentation site into site/ (strict: warnings fail)"
@@ -82,14 +85,15 @@ security:
 lint: check-codestyle typecheck security
 
 #* Tests
-# testpaths, doctests and coverage settings live in pyproject.toml.
+# testpaths, doctests and coverage settings live in pyproject.toml. The tests run in
+# parallel with pytest-xdist (PYTEST_WORKERS above); pytest-cov combines the coverage.
 .PHONY: test
 test:
-	$(RUN) pytest --cov --cov-report=term-missing
+	$(RUN) pytest -n $(PYTEST_WORKERS) --cov --cov-report=term-missing
 
 .PHONY: coverage-html
 coverage-html:
-	$(RUN) pytest --cov --cov-report=html
+	$(RUN) pytest -n $(PYTEST_WORKERS) --cov --cov-report=html
 
 .PHONY: check
 check: lint test
@@ -106,7 +110,7 @@ docs-serve:
 
 .PHONY: docs-test
 docs-test:
-	$(RUN) pytest docs --doctest-glob="*.md" -p no:cacheprovider
+	$(RUN) pytest docs --doctest-glob="*.md" -p no:cacheprovider -n $(PYTEST_WORKERS)
 
 .PHONY: gallery
 gallery:

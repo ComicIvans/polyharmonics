@@ -160,7 +160,7 @@ STATIC_SNIPPET = textwrap.dedent(
 )
 
 
-def test_static_types_reject_non_numbers(tmp_path) -> None:
+def test_static_types_reject_non_numbers(tmp_path, mypy_cache_dir) -> None:
     # Regression: sympy's untyped Basic in the Spin alias made it Any for mypy.
     mypy_api = pytest.importorskip("mypy.api")
     source = tmp_path / "typed_coupling_code.py"
@@ -170,7 +170,7 @@ def test_static_types_reject_non_numbers(tmp_path) -> None:
             "--config-file",
             str(ROOT / "pyproject.toml"),
             "--cache-dir",
-            str(ROOT / ".mypy_cache"),
+            str(mypy_cache_dir),
             "--no-error-summary",
             "--hide-error-context",
             str(source),
@@ -552,11 +552,54 @@ def test_gaunt_conjugate_third_against_sympy() -> None:
     assert gaunt(1, 1, 2, 1, 0, -1, conjugate_third=True) == 0  # m1 + m2 != m3
 
 
+def _sympy_real_gaunt(l1: int, l2: int, l3: int, mu1: int, mu2: int, mu3: int):  # noqa: ANN202
+    """sympy.physics.wigner.real_gaunt's own sum, restricted to its nonzero terms.
+
+    sympy sums ``re(U1 U2 U3) gaunt(l1, l2, l3, m1, m2, -m1 - m2)`` over every
+    ``(m1, m2)`` (about 3000 exact Gaunt coefficients at l = 30), but its ``U(mu, m)``
+    has the factor ``δ(|mu|, |m|)``: only ``m1 = ±mu1`` and ``m2 = ±mu2`` contribute.
+    Same definitions of ``U``, ``A``, ``B`` and the same terms as sympy.
+    """
+
+    def s(e: int) -> int:
+        return -1 if e % 2 else 1
+
+    def kron(i: int, j: int) -> int:
+        return 1 if i == j else 0
+
+    def t(x: int) -> int:
+        return 1 if x > 0 else 0
+
+    def a(mu: int, m: int) -> int:
+        return t(-mu) * (s(m) * kron(m, mu) - kron(m, -mu))
+
+    def b(mu: int, m: int) -> int:
+        return t(mu) * (kron(m, mu) + s(m) * kron(m, -mu))
+
+    def u(mu: int, m: int):  # noqa: ANN202
+        return kron(abs(mu), abs(m)) * (
+            kron(mu, 0) * kron(m, 0) + (b(mu, m) + sympy.I * a(mu, m)) / sympy.sqrt(2)
+        )
+
+    total = S.Zero
+    for m1 in sorted({mu1, -mu1}):
+        for m2 in sorted({mu2, -mu2}):
+            m3 = -m1 - m2
+            weight = sympy.re(u(mu1, m1) * u(mu2, m2) * u(mu3, m3))
+            total += weight * sw.gaunt(l1, l2, l3, m1, m2, m3)
+    return total
+
+
 def test_gaunt_large_degree_float() -> None:
     args = (40, 35, 25, 12, -20, 8)
     ref = sw.gaunt(*args).evalf(30)
     assert gaunt(*args, exact=False) == pytest.approx(float(ref), rel=1e-13)
-    ref_real = sw.real_gaunt(30, 25, 21, -12, 20, -8).evalf(30)
+    # The pruned sum is sympy's real_gaunt exactly (checked here at low degree, where
+    # sympy's full loop is cheap; at l = 30 the full loop takes seconds).
+    if SYMPY_WIGNER_OK:
+        for case in [(2, 3, 3, -2, -1, 3), (4, 3, 5, -2, 3, -1), (6, 5, 3, -4, 2, -2)]:
+            assert _sympy_real_gaunt(*case) - sw.real_gaunt(*case) == 0, case
+    ref_real = _sympy_real_gaunt(30, 25, 21, -12, 20, -8).evalf(30)
     got = gaunt(30, 25, 21, -12, 20, -8, real=True, exact=False)
     assert got == pytest.approx(float(ref_real), rel=1e-13)
 

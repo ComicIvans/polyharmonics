@@ -279,9 +279,10 @@ def test_associated_legendre_against_sympy(tmp_path, n, m):
     value = associated_legendre(n, m)
     assert cache_info().hits == 1
     # Rodrigues' formula without the Condon-Shortley phase, valid for -n <= m <= n
+    # (the derivative taken on the expanded polynomial: much faster than sympy.diff).
     reference = (
         (1 - x**2) ** Rational(m, 2)
-        * sympy.diff((x**2 - 1) ** n, x, n + m)
+        * sympy.Poly((x**2 - 1) ** n, x).diff((x, n + m)).as_expr()
         / (2**n * sympy.factorial(n))
     )
     assert simplify(value - reference) == 0

@@ -9,6 +9,7 @@ quadrature for the orthonormality.
 
 import math
 import warnings
+from functools import cache
 from itertools import product
 
 import mpmath
@@ -459,6 +460,13 @@ def test_unnormalized_harmonics_all_beyond_the_float_range(real):
         np.testing.assert_array_equal(values.imag, 0.0)
 
 
+@cache
+def _legendre_derivative_coefficients(n, a):
+    """Exact coefficients ``(p, q)`` of ``d^a P_n/dx^a`` from sympy's polynomial."""
+    derivative = sympy.Poly(sympy.diff(sympy.legendre(n, sympy_x), sympy_x, a), sympy_x)
+    return [(int(c.p), int(c.q)) for c in derivative.all_coeffs()]
+
+
 @pytest.mark.parametrize("k", [6, 9, 12, 14])
 def test_all_degrees_accurate_near_the_poles(k):
     # sqrt(1 - x^2) is computed without cancellation near x = ±1.
@@ -467,8 +475,7 @@ def test_all_degrees_accurate_near_the_poles(k):
     for n, m in [(1, 1), (5, 3), (50, 49), (60, -7)]:
         # P_n^m = (1 - x^2)^(m/2) d^m P_n/dx^m from sympy's exact polynomial, at 80 digits.
         a = abs(m)
-        derivative = sympy.Poly(sympy.diff(sympy.legendre(n, sympy_x), sympy_x, a), sympy_x)
-        coefficients = [(int(c.p), int(c.q)) for c in derivative.all_coeffs()]
+        coefficients = _legendre_derivative_coefficients(n, a)
         with mpmath.workdps(80):
             factor = mpmath.sqrt(
                 mpmath.mpf(2 * n + 1)

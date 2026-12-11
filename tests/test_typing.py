@@ -64,7 +64,7 @@ SNIPPET = textwrap.dedent(
 )
 
 
-def test_overloads_give_precise_return_types(tmp_path):
+def test_overloads_give_precise_return_types(tmp_path, mypy_cache_dir):
     source = tmp_path / "typed_user_code.py"
     source.write_text(SNIPPET, encoding="utf-8")
     stdout, stderr, status = mypy_api.run(
@@ -72,7 +72,7 @@ def test_overloads_give_precise_return_types(tmp_path):
             "--config-file",
             str(ROOT / "pyproject.toml"),
             "--cache-dir",
-            str(ROOT / ".mypy_cache"),
+            str(mypy_cache_dir),
             "--no-error-summary",
             "--hide-error-context",
             str(source),

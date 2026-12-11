@@ -200,7 +200,9 @@ def _sqrt_c_r(c: float, n: int, m: int, power: int = 1) -> float:
     only when it is itself beyond the float range.
     """
     a = abs(m)
-    product = math.prod(range(n - a + 1, n + a + 1))
+    # (n+a)!/(n-a)! = (n-a+1) ... (n+a); math.perm multiplies it out divide-and-conquer
+    # (much faster than one factor at a time for large integers).
+    product = math.perm(n + a, 2 * a)
     # r = 1/product for m > 0 and r = product for m <= 0.
     exponent = -power if m > 0 else power
     mant, exp = _numeric.sqrt_integer_factor(

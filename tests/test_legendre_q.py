@@ -165,8 +165,10 @@ def test_type2_against_mpmath(n, m):
         ref = mp_q2(n, m, xv)
         scale = abs(ref)
         if abs(m) <= n:
+            # |P_n^m(-x)| = |P_n^m(x)|: mpmath is far slower (and less accurate) near
+            # x = -1 than near x = 1, so the scale is taken at |x|.
             with mpmath.workdps(DPS):
-                scale += abs(float(mpmath.legenp(n, m, xv, type=2)))
+                scale += abs(float(mpmath.legenp(n, m, abs(xv), type=2)))
         assert abs(value - ref) <= 1e-13 * scale
 
 

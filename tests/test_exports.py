@@ -4,14 +4,59 @@ import subprocess
 import sys
 import types
 
+import pytest
+
 import polyharmonics
 
+# Scripts run in fresh interpreters. "fresh" imports only the package: it first records
+# the heavy modules that were imported (laziness) and then checks the submodule
+# attributes, which import them. "shadow" imports two submodules before the package.
+_SCRIPTS = {
+    "fresh": (
+        "import sys, polyharmonics\n"
+        "heavy = ('numpy', 'sympy', 'scipy', 'matplotlib', 'plotly', 'ipywidgets', "
+        "'pandas', 'platformdirs', 'mpmath')\n"
+        "print(sorted({m.split('.')[0] for m in sys.modules} & set(heavy)))\n"
+        "import polyharmonics as p\n"
+        "names = ('legendre_polynomials', 'associated_legendre_functions',\n"
+        "         'spherical_harmonics', 'warnings')\n"
+        "print(all(n in dir(p) for n in names),\n"
+        "      [getattr(p, n).__name__ for n in names])"
+    ),
+    "shadow": (
+        "import polyharmonics.hyperspherical, polyharmonics.zernike_polynomials\n"
+        "import polyharmonics as p\n"
+        "from polyharmonics import legendre_q\n"
+        "print(all(callable(f) and not isinstance(f, type(p)) for f in "
+        "(p.gegenbauer, p.jacobi, p.zernike, legendre_q)))"
+    ),
+}
 
-def _run(code: str) -> str:
-    result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, check=True
-    )
-    return result.stdout.strip()
+
+@pytest.fixture(scope="module")
+def fresh_output() -> dict[str, tuple[int, list[str], str]]:
+    """``(returncode, stdout lines, stderr)`` of each script of ``_SCRIPTS``, run
+    concurrently."""
+    processes = {
+        name: subprocess.Popen(
+            [sys.executable, "-c", code],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for name, code in _SCRIPTS.items()
+    }
+    output = {}
+    for name, process in processes.items():
+        stdout, stderr = process.communicate()
+        output[name] = (process.returncode, stdout.strip().splitlines(), stderr)
+    return output
+
+
+def _lines(fresh_output, name: str) -> list[str]:
+    returncode, lines, stderr = fresh_output[name]
+    assert returncode == 0, stderr
+    return lines
 
 
 def test_every_lazy_name_resolves():
@@ -28,27 +73,14 @@ def test_all_and_dir():
     assert len(polyharmonics.__all__) == len(set(polyharmonics.__all__))
 
 
-def test_functions_are_not_shadowed_by_submodules():
+def test_functions_are_not_shadowed_by_submodules(fresh_output):
     # Importing a module that imports another one first must not replace the function
     # exported under the same name (the modules have different names from the functions).
-    out = _run(
-        "import polyharmonics.hyperspherical, polyharmonics.zernike_polynomials\n"
-        "import polyharmonics as p\n"
-        "from polyharmonics import legendre_q\n"
-        "print(all(callable(f) and not isinstance(f, type(p)) for f in "
-        "(p.gegenbauer, p.jacobi, p.zernike, legendre_q)))"
-    )
-    assert out == "True"
+    assert _lines(fresh_output, "shadow") == ["True"]
 
 
-def test_import_is_lazy():
-    out = _run(
-        "import sys, polyharmonics\n"
-        "heavy = ('numpy', 'sympy', 'scipy', 'matplotlib', 'plotly', 'ipywidgets', "
-        "'pandas', 'platformdirs', 'mpmath')\n"
-        "print(sorted({m.split('.')[0] for m in sys.modules} & set(heavy)))"
-    )
-    assert out == "[]"
+def test_import_is_lazy(fresh_output):
+    assert _lines(fresh_output, "fresh")[0] == "[]"
 
 
 def test_aliases():
@@ -60,17 +92,10 @@ def test_aliases():
     assert p.clear_cache is p.cache.clear_cache
 
 
-def test_core_submodules_are_attributes_in_a_fresh_interpreter():
+def test_core_submodules_are_attributes_in_a_fresh_interpreter(fresh_output):
     # The package docstring promises that every submodule is an attribute, whatever
     # was imported before.
-    out = _run(
-        "import polyharmonics as p\n"
-        "names = ('legendre_polynomials', 'associated_legendre_functions',\n"
-        "         'spherical_harmonics', 'warnings')\n"
-        "print(all(n in dir(p) for n in names),\n"
-        "      [getattr(p, n).__name__ for n in names])"
-    )
-    assert out == (
+    assert _lines(fresh_output, "fresh")[1] == (
         "True ['polyharmonics.legendre_polynomials', "
         "'polyharmonics.associated_legendre_functions', "
         "'polyharmonics.spherical_harmonics', 'polyharmonics.warnings']"

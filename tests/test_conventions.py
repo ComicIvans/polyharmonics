@@ -297,15 +297,24 @@ def mp_normalized_legendre(n, m, p, norm):
     c = {"orthonormal": mpmath.mpf(2 * n + 1) / 2, "4pi": delta * (2 * n + 1)}
     factor = mpmath.sqrt(c.get(norm, delta) * r)
     sign = (-1) ** a if m < 0 else 1
-    p = mpmath.mpf(p)
-    s = mpmath.sqrt(1 - p * p)
-    if a >= n - 1:
-        # Closed forms P_n^n = (2n-1)!! s^n and P_n^{n-1} = (2n-1)!! x s^{n-1}.
-        value = mpmath.fac2(2 * n - 1) * s ** (n - 1) * (s if a == n else p)
-    else:
+    return sign * factor * _mp_unnormalized_legendre(n, a, p, mpmath.mp.dps)
+
+
+@cache
+def _mp_unnormalized_legendre(n, a, p, dps):
+    """``P_n^a(p)`` (``a >= 0``, no Condon-Shortley phase) with mpmath at ``dps`` digits.
+
+    Independent of the normalization: cached, so that the (slow, at high degree) mpmath
+    evaluation is shared by the parametrizations over the normalizations.
+    """
+    with mpmath.workdps(dps):
+        p = mpmath.mpf(p)
+        s = mpmath.sqrt(1 - p * p)
+        if a >= n - 1:
+            # Closed forms P_n^n = (2n-1)!! s^n and P_n^{n-1} = (2n-1)!! x s^{n-1}.
+            return mpmath.fac2(2 * n - 1) * s ** (n - 1) * (s if a == n else p)
         # mpmath's legenp includes the Condon-Shortley phase.
-        value = mpmath.legenp(n, a, p, type=2) * (-1) ** a
-    return sign * factor * value
+        return mpmath.legenp(n, a, p, type=2) * (-1) ** a
 
 
 @pytest.mark.parametrize("norm", ["orthonormal", "4pi", "schmidt"])

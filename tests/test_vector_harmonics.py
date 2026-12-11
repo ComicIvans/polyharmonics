@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import inspect
 import math
 
 import numpy as np
 import pytest
-from sympy import Matrix, lambdify
+from sympy import Matrix
+from sympy import lambdify as sympy_lambdify
 
 from polyharmonics.quadrature import sphere_quadrature
 from polyharmonics.spherical_harmonics import spherical_harmonic
@@ -18,6 +20,19 @@ from polyharmonics.vector_harmonics import (
     vector_harmonic_squared_norm,
     vector_spherical_harmonic,
 )
+
+# Most of the time of lambdify goes into writing the expression into the docstring of
+# the function it returns: skip it where sympy allows (docstring_limit, sympy >= 1.13).
+_NO_DOCSTRING = (
+    {"docstring_limit": 0}
+    if "docstring_limit" in inspect.signature(sympy_lambdify).parameters
+    else {}
+)
+
+
+def lambdify(args, expr, modules):
+    """``sympy.lambdify`` without the docstring of the generated function."""
+    return sympy_lambdify(args, expr, modules, **_NO_DOCSTRING)
 
 
 def VSH(n, m, *angles, kind="Y", **options):

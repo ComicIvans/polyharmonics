@@ -46,6 +46,23 @@ The pre-commit hooks run ruff on the staged files on every commit.
   coverage threshold is set in `pyproject.toml` (`[tool.coverage.report] fail_under`).
 - `make check`: everything CI runs (`lint` + `test`).
 
+The whole suite takes several minutes in a single process, so `make test` (and CI) runs it
+in parallel with [pytest-xdist](https://pytest-xdist.readthedocs.io/), one worker per CPU:
+
+```bash
+poetry run pytest -n auto --cov --cov-report=term-missing   # what `make test` runs
+make test PYTEST_WORKERS=4                                  # 4 workers
+make test PYTEST_WORKERS=0                                  # a single process
+```
+
+`-n` is not in the default options of `pyproject.toml`: a single file or test starts
+faster without workers (`poetry run pytest tests/test_legendre.py -k recursion`). With
+workers, each test may run in any of them and in any order, so a test must not depend on
+another one, nor leave anything behind: write files in `tmp_path` (or `monkeypatch.chdir`
+to it), change environment variables with `monkeypatch.setenv`/`delenv`, and restore any
+global setting it changes. The root `conftest.py` already restores mpmath's precision
+after every test.
+
 Plotting tests use the non-interactive `Agg` matplotlib backend (the Makefile sets
 `MPLBACKEND=Agg`).
 
@@ -59,7 +76,7 @@ dev,docs`, then:
   link or anchor, fails the build).
 - `make docs-serve`: preview it with live reload at <http://127.0.0.1:8000/>.
 - `make docs-test`: run the examples of the pages as doctests
-  (`pytest docs --doctest-glob="*.md"`).
+  (`pytest docs --doctest-glob="*.md" -n auto`).
 - `make gallery`: redraw the gallery images in `docs/assets/gallery/` with
   `docs/gen_gallery.py`, and commit them.
 

@@ -2,12 +2,47 @@
 
 import importlib.util
 import os
+from pathlib import Path
+
+import pytest
 
 # Typer forces a colour terminal when GITHUB_ACTIONS, FORCE_COLOR or PY_COLORS is set
 # (read once, when typer.rich_utils is imported). The ANSI codes then split the messages
 # that the CLI tests look for, so the tests run as on a plain, uncoloured terminal.
-for _variable in ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS"):
+# POLYHARMONICS_DISK_CACHE would make every test (and every pytest-xdist worker) read and
+# write the user's real disk cache; the library reads it lazily, so removing it here
+# leaves the cache disabled, as by default. The cache tests set it themselves.
+for _variable in ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS", "POLYHARMONICS_DISK_CACHE"):
     os.environ.pop(_variable, None)
+
+_ROOT = Path(__file__).resolve().parent
+
+
+@pytest.fixture(autouse=True)
+def _restore_mpmath_precision():
+    """Give mpmath's global precision back after every test (and doctest).
+
+    A test that sets ``mpmath.mp.dps`` would otherwise change the precision of every
+    later test of the same process, which depends on the order of the tests and, with
+    pytest-xdist, on how they are distributed among the workers.
+    """
+    import mpmath
+
+    prec = mpmath.mp.prec
+    yield
+    mpmath.mp.prec = prec
+
+
+@pytest.fixture
+def mypy_cache_dir() -> Path:
+    """mypy's cache directory for the tests that type-check a snippet with mypy.
+
+    mypy's SQLite cache does not support concurrent runs (a locked database makes mypy
+    fail), so each pytest-xdist worker gets its own directory inside ``.mypy_cache``.
+    """
+    cache = _ROOT / ".mypy_cache"
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    return cache if worker is None else cache / f"pytest-xdist-{worker}"
 
 
 def _missing(*modules: str) -> bool:

@@ -1019,15 +1019,15 @@ make pre-commit-install  # install the git pre-commit hooks
 make formatting          # format and auto-fix the code with ruff
 make check-codestyle     # check formatting and lint rules with ruff (no changes)
 make lint                # ruff + mypy + bandit
-make test                # tests and doctests with coverage
+make test                # tests and doctests (in parallel) with coverage
 make check               # everything CI runs: lint + test
 make build               # build the sdist and the wheel into dist/
 ```
 
 Without `make`, run the commands directly, for example `poetry install --all-extras --with
-dev` and `poetry run pytest`. See
-[CONTRIBUTING.md](https://github.com/ComicIvans/polyharmonics/blob/main/CONTRIBUTING.md) for
-details.
+dev` and `poetry run pytest -n auto` (the tests in parallel, with pytest-xdist). See
+[CONTRIBUTING.md](https://github.com/ComicIvans/polyharmonics/blob/main/CONTRIBUTING.md)
+for details.
 
 ## Releases
 

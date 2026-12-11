@@ -36,9 +36,9 @@ from sympy import (
     Expr,
     Float,
     Integer,
+    Poly,
     Rational,
     cos,
-    diff,
     expand,
     factorial,
     gamma,
@@ -996,7 +996,10 @@ def legendre_rodrigues(n: SupportsIndex, /, *, polar: bool = False) -> Expr:
     """
     n = as_degree(n)
     polar = check_polar(polar)
-    pol = expand(diff(expand((x**2 - 1) ** n), x, n) / (2**n * factorial(n)))
+    # The n-th derivative on the polynomial representation: the same expression as
+    # sympy.diff of the expanded power, much faster for large n.
+    derivative = Poly((x**2 - 1) ** n, x).diff((x, n)).as_expr()
+    pol = expand(derivative / (2**n * factorial(n)))
     return pol.subs(x, cos(th)) if polar else pol
 
 

@@ -416,10 +416,18 @@ def test_mpmath_backend_is_thread_safe():
     assert mp.dps == before
     for (dps, m), got, ref in zip(jobs, parallel, serial, strict=True):
         assert list(got) == list(ref), (dps, m)
-    # The serial results have the requested accuracy (independent reference).
+
+    # The serial results have the requested accuracy (independent reference). Still
+    # mpmath's hypergeometric series, evaluated at |x| through the exact reflection
+    # P_n^m(-x) = (-1)^(n+m) P_n^m(x): at x = -0.71 the series converges very slowly.
+    def reference(m, p):
+        x = mpmath.mpf(p)
+        sign = (-1) ** (40 + m) if x < 0 else 1
+        return sign * mpmath.legenp(40, m, abs(x)) * (-1) ** m
+
     for (dps, m), got in list(zip(jobs, serial, strict=True))[:10]:
         with mp.workdps(dps + 10):
-            exact = [mpmath.legenp(40, m, mpmath.mpf(p)) * (-1) ** m for p in points]
+            exact = [reference(m, p) for p in points]
         assert all(
             rel(g, e) < mpmath.mpf(10) ** (2 - dps) for g, e in zip(got, exact, strict=True)
         )

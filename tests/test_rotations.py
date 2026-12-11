@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import functools
 import math
+from unittest import mock
 
 import mpmath
 import numpy as np
 import pytest
 import sympy as sp
+import sympy.physics.quantum.spin as sympy_spin
 from sympy.physics.quantum.spin import Rotation
 
 from polyharmonics.all_degrees import synthesize
@@ -61,9 +63,21 @@ _BETA = sp.Symbol("beta", real=True)
 _ALPHA, _GAMMA = sp.symbols("alpha gamma", real=True)
 
 
+def _sympy_doit(rotation: sp.Expr) -> sp.Expr:
+    """``rotation.doit()`` with ``expand`` in place of sympy's final ``simplify``.
+
+    For a symbolic β, WignerD computes the whole sum and only then calls
+    ``simplify(r)``, which leaves the value unchanged and takes almost all of the time
+    (seconds per entry at j = 3). ``expand`` is also exact and much cheaper, and it
+    cancels the imaginary parts of the sum term by term.
+    """
+    with mock.patch.object(sympy_spin, "simplify", sp.expand):
+        return rotation.doit()
+
+
 @functools.lru_cache(maxsize=None)
 def _sympy_d_expr(j: int, mp: int, m: int) -> sp.Expr:
-    return Rotation.d(j, mp, m, _BETA).doit()
+    return _sympy_doit(Rotation.d(j, mp, m, _BETA))
 
 
 @functools.lru_cache(maxsize=None)
@@ -72,9 +86,13 @@ def _sympy_d_function(j: int, mp: int, m: int):  # noqa: ANN202
 
 
 @functools.lru_cache(maxsize=None)
+def _sympy_D_expr(j: int, mp: int, m: int) -> sp.Expr:
+    return _sympy_doit(Rotation.D(j, mp, m, _ALPHA, _BETA, _GAMMA))
+
+
+@functools.lru_cache(maxsize=None)
 def _sympy_D_function(j: int, mp: int, m: int):  # noqa: ANN202
-    expr = Rotation.D(j, mp, m, _ALPHA, _BETA, _GAMMA).doit()
-    return sp.lambdify((_ALPHA, _BETA, _GAMMA), expr, "mpmath")
+    return sp.lambdify((_ALPHA, _BETA, _GAMMA), _sympy_D_expr(j, mp, m), "mpmath")
 
 
 def sympy_d(j: int, mp: int, m: int, beta: float) -> float:
@@ -279,11 +297,11 @@ def test_D_matches_sympy(j: int) -> None:
 
 
 def test_D_exact() -> None:
-    a, b, g = sp.symbols("alpha beta gamma", real=True)
+    a, b, g = _ALPHA, _BETA, _GAMMA
     for j in range(3):
         for mp in range(-j, j + 1):
             for m in range(-j, j + 1):
-                ref = Rotation.D(j, mp, m, a, b, g).doit()
+                ref = _sympy_D_expr(j, mp, m)
                 ours = wigner_D(j, mp, m, a, b, g)
                 assert_same_function(ours, lib_sign(mp, m) * ref, a, b, g)
     exact = wigner_D_matrix(2, sp.pi / 3, sp.pi / 4, -sp.pi / 6, exact=True)
@@ -587,7 +605,7 @@ def test_D_matrix_array_angles() -> None:
 # --- regressions: eigensystem cache and static types -----------------------------------
 
 
-def test_large_degree_eigensystem_cache() -> None:
+def test_large_degree_eigensystem_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     from polyharmonics import rotations
 
     rotations._jx_eigensystem_large.cache_clear()
@@ -616,18 +634,25 @@ def test_large_degree_eigensystem_cache() -> None:
         rotations._jx_eigensystem(j)
     info = rotations._jx_eigensystem_large.cache_info()
     assert info.currsize <= rotations._LARGE_CACHE_SIZE == info.maxsize
-    # Degrees above the bound are not cached at all.
+    # Degrees above the bound are not cached at all. The bound is read at call time, so
+    # a lower one takes the same uncached branch without the eigen-decomposition at
+    # degree 1001 (seconds) that the real bound would need.
+    monkeypatch.setattr(rotations, "_LARGE_CACHE_MAX_DEGREE", 150)
     big = rotations._LARGE_CACHE_MAX_DEGREE + 1
+    assert big > rotations._CACHE_MAX_DEGREE
     before = rotations._jx_eigensystem_large.cache_info()
+    before_small = rotations._jx_eigensystem_cached.cache_info()
     assert wigner_small_d(big, big, big, 0.01) == pytest.approx(
         math.cos(0.005) ** (2 * big), rel=1e-12
     )
     after = rotations._jx_eigensystem_large.cache_info()
+    after_small = rotations._jx_eigensystem_cached.cache_info()
     assert (after.misses, after.hits, after.currsize) == (
         before.misses,
         before.hits,
         before.currsize,
     )
+    assert after_small == before_small
 
 
 TYPING_SNIPPET = """
@@ -654,7 +679,7 @@ assert_type(wigner_D_matrix(1, [0.1], 0.2, 0.3, real=True), NDArray[np.float64])
 """
 
 
-def test_matrix_overloads_give_any_for_sympy_angles(tmp_path) -> None:
+def test_matrix_overloads_give_any_for_sympy_angles(tmp_path, mypy_cache_dir) -> None:
     mypy_api = pytest.importorskip("mypy.api")
     from pathlib import Path
 
@@ -666,7 +691,7 @@ def test_matrix_overloads_give_any_for_sympy_angles(tmp_path) -> None:
             "--config-file",
             str(root / "pyproject.toml"),
             "--cache-dir",
-            str(root / ".mypy_cache"),
+            str(mypy_cache_dir),
             "--no-error-summary",
             "--hide-error-context",
             str(source),

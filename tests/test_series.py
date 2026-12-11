@@ -579,12 +579,18 @@ def exp_coefficient(n):
 
 
 def test_high_degree_coefficients_do_not_lose_digits():
-    # closed forms of e^x cancel catastrophically: a_60 needs ~140 working digits
-    s = legendre_series(exp(x), 60)
-    ref = [float(exp_coefficient(n)) for n in range(61)]
+    # closed forms of e^x cancel catastrophically: from a_43 on, 40 correct digits need
+    # more than the 100 working digits _evalf starts with (it raises the precision)
+    N = 46
+    s = legendre_series(exp(x), N)
+    with pytest.raises(sympy.core.evalf.PrecisionExhausted):
+        sympy.N(s.coefficients[N], 40, maxn=100, strict=True)
+    ref = [float(exp_coefficient(n)) for n in range(N + 1)]
     np.testing.assert_allclose(s.numeric_coefficients(), ref, rtol=1e-14, atol=0)
     # e^{ix}: a_n = i^n (2n+1) j_n(1), j_n(1) = sqrt(π/2) J_{n+1/2}(1)
-    wave = legendre_series(exp(I * x), 60)
+    wave = legendre_series(exp(I * x), N)
+    with pytest.raises(sympy.core.evalf.PrecisionExhausted):
+        sympy.N(wave.coefficients[N], 40, maxn=100, strict=True)
     with mpmath.workdps(50):
         ref_wave = [
             complex(
@@ -593,12 +599,14 @@ def test_high_degree_coefficients_do_not_lose_digits():
                 * mpmath.sqrt(mpmath.pi / 2)
                 * mpmath.besselj(n + 0.5, 1)
             )
-            for n in range(61)
+            for n in range(N + 1)
         ]
     np.testing.assert_allclose(wave.numeric_coefficients(), ref_wave, rtol=1e-14, atol=0)
     # Laplace series of exp(cos θ): f_n0 = sqrt((2n+1)π) ∫ e^x P_n dx
-    lap = laplace_series(exp(cos(th)), 60)
-    for n in (20, 51, 60):
+    lap = laplace_series(exp(cos(th)), N)
+    with pytest.raises(sympy.core.evalf.PrecisionExhausted):
+        sympy.N(lap.coefficients[(N, 0)], 40, maxn=100, strict=True)
+    for n in (20, 43, N):
         with mpmath.workdps(50):
             integral = 2 * exp_coefficient(n) / (2 * n + 1)
             ref_n = float(mpmath.sqrt((2 * n + 1) * mpmath.pi) * integral)
@@ -713,7 +721,10 @@ def test_numeric_coefficients_are_read_only():
 
 def test_auto_method_falls_back_to_quadrature():
     integrate = pytest.importorskip("scipy.integrate")
-    f = exp(sin(x)) * sympy.Heaviside(x - sympy.pi / 4)  # no antiderivative
+    special = pytest.importorskip("scipy.special")
+    # no closed form for sympy (e^{e^x} goes to sympy.integrate, which gives up sooner
+    # than for e^{sin x}; t e^{e^t} has no antiderivative in any case)
+    f = exp(exp(x)) * sympy.Heaviside(x - sympy.pi / 4)
     with pytest.raises(ValueError, match="quadrature"):
         legendre_series(f, 2)
     with pytest.warns(UserWarning, match="quadrature"):
@@ -721,11 +732,12 @@ def test_auto_method_falls_back_to_quadrature():
     assert s.method == "quadrature"
     for n in range(5):
         integral = integrate.quad(
-            lambda v, n=n: math.exp(math.sin(v)) * float(sympy.legendre(n, v)),
+            lambda v, n=n: math.exp(math.exp(v)) * special.eval_legendre(n, v),
             math.pi / 4,
             1,
         )[0]
-        # the breakpoint pi/4 was found: the composite rule is accurate
+        # the breakpoint pi/4 was found: the composite rule is accurate (without it the
+        # jump leaves relative errors of 1e-3 to 1e-1)
         assert s.coefficients[n] == pytest.approx((2 * n + 1) / 2 * integral, rel=1e-12)
     exact = legendre_series(Abs(x), 4, method="auto")  # closed form: stays exact
     assert exact.is_exact and exact.coefficients[2] == Rational(5, 8)

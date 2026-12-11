@@ -219,7 +219,9 @@ for t in threads:
     t.start()
 for t in threads:
     t.join()
-bad = sum(sympy.expand(value - reference(n)) != 0 for n, value in results)
+# Each distinct (n, P_n) result is checked once (the 400 calls give few distinct ones).
+references = {n: reference(n) for n in {n for n, _ in results}}
+bad = sum(sympy.expand(value - references[n]) != 0 for n, value in set(results))
 bad += sum(int(sympy.factorial(k)) != math.factorial(k) for k in range(80))
 print(bad)
 """

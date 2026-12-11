@@ -10,6 +10,7 @@ projections, and exact identities.
 
 from __future__ import annotations
 
+import inspect
 import math
 
 import numpy as np
@@ -20,6 +21,7 @@ from sympy import (
     Poly,
     Rational,
     Symbol,
+    cancel,
     diff,
     expand,
     lambdify,
@@ -27,6 +29,7 @@ from sympy import (
     simplify,
     sqrt,
     symbols,
+    together,
 )
 
 from polyharmonics import spherical_harmonic
@@ -65,8 +68,17 @@ def sphere_points(count=12):
     return theta, phi, xyz
 
 
+# Most of the time of lambdify goes into writing the expression into the docstring of
+# the function it returns: skip it where sympy allows (docstring_limit, sympy >= 1.13).
+_NO_DOCSTRING = (
+    {"docstring_limit": 0}
+    if "docstring_limit" in inspect.signature(lambdify).parameters
+    else {}
+)
+
+
 def evaluate(expr, xyz):
-    values = lambdify((X, Y, Z), expr, "numpy")(*xyz)
+    values = lambdify((X, Y, Z), expr, "numpy", **_NO_DOCSTRING)(*xyz)
     return np.broadcast_to(np.asarray(values, dtype=complex), xyz[0].shape)
 
 
@@ -236,7 +248,9 @@ def test_custom_variables():
 def test_irregular_is_harmonic_and_homogeneous(n):
     for m in range(-n, n + 1):
         irr = solid_harmonic(n, m, kind="irregular")
-        assert simplify(direct_laplacian(irr)) == 0
+        # Exact rewriting as a single fraction (much cheaper than simplify): a zero
+        # result proves that the Laplacian vanishes identically.
+        assert cancel(together(direct_laplacian(irr))) == 0
         assert is_harmonic(irr)
         # Homogeneous of degree -n-1.
         _, _, xyz = sphere_points(5)

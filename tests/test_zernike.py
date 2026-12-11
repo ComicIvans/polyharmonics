@@ -8,6 +8,7 @@ quadrature on the unit disk.
 
 from __future__ import annotations
 
+import functools
 import math
 
 import mpmath as mp
@@ -93,18 +94,29 @@ OSA_TABLE = [
 ]
 
 
+@functools.cache
+def radial_coefficients(n: int, m: int) -> tuple[int, ...]:
+    """Exact integers ``(-1)^s (n-s)! / (s! ((n+m)/2-s)! ((n-m)/2-s)!)``, s = 0..k.
+
+    Written as ``C(n-s, s) C(n-2s, k-s)`` (the same integer, since
+    ``(n+m)/2 - s + k - s = n - 2s``), and cached: computed once per ``(n, m)`` instead
+    of once per point.
+    """
+    k = (n - m) // 2
+    return tuple(
+        (-1) ** s * math.comb(n - s, s) * math.comb(n - 2 * s, k - s) for s in range(k + 1)
+    )
+
+
 def mp_radial(n: int, m: int, x: float) -> float:
     """``R_n^m(x)`` from the factorial sum in mpmath (exact coefficients)."""
     m = abs(m)
     if m > n or (n - m) % 2:
         return 0.0
-    k, h = (n - m) // 2, (n + m) // 2
     with mp.workdps(30 + int(0.45 * n)):  # sum |terms| ~ (1+sqrt2)^n
         xm = mp.mpf(x)
         total = mp.mpf(0)
-        for s in range(k + 1):
-            c = (-1) ** s * math.factorial(n - s)
-            c //= math.factorial(s) * math.factorial(h - s) * math.factorial(k - s)
+        for s, c in enumerate(radial_coefficients(n, m)):
             total += c * xm ** (n - 2 * s)
         return float(total)
 

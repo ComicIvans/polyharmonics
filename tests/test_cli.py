@@ -419,7 +419,8 @@ def test_check_counts_missing_values_as_mismatches():
 
 
 def test_benchmark_timeout_and_skip():
-    # Runs last: the timeout kills the shared worker.
+    # The timeout kills the shared worker; the next benchmark of the process (in any
+    # order, also with pytest-xdist) starts a new one.
     result = engine.run_benchmark(
         kind="legendre",
         point="",
@@ -435,14 +436,61 @@ def test_benchmark_timeout_and_skip():
 # Regressions found by the final adversarial review.
 
 
-def test_check_reference_handles_lpmv_nan():
+def test_check_reference_handles_lpmv_nan(monkeypatch):
     """scipy's lpmv gives nan for (2, -5) and large finite values; those are not errors."""
+    import scipy.special as sp
+
+    # Both cases take the assoc_legendre_p fallback of reference_value.
+    assert np.isnan(sp.lpmv(-5, 2, 0.3)) and np.isnan(sp.lpmv(90, 100, 0.3))
+    # Only the methods that take milliseconds at 100:90: the definitions take 10-20 s
+    # and "Recursion w/ storage" over 120 s there, and the reference does not depend on
+    # the method that computed the value.
+    fast = [
+        method
+        for method in benchmark_cmd.ASSOCIATED_METHODS
+        if method.label
+        in ("Recursion w/o storage", "Alternative recursion", "associated_legendre()")
+    ]
+    assert len(fast) == 3
+    monkeypatch.setattr(benchmark_cmd, "ASSOCIATED_METHODS", fast)
     result = invoke(
         "benchmark", "associated-legendre", "2:-5,100:90", "--eval", "0.3", "--check",
         "--max-time", "120",
     )  # fmt: skip
     assert result.exit_code == 0, result.output
     assert "nan" not in result.output
+    # Every method was compared with the (fallback) reference: no "-" or "no value".
+    check = result.output.split("Error against SciPy")[1]
+    for case in ("2:-5", "100:90"):
+        (row,) = [line for line in check.splitlines() if f" {case} " in line]
+        cells = [cell.strip() for cell in row.split("│")[2:-1]]
+        assert len(cells) == 3, row
+        assert all(float(cell) <= 1e-9 for cell in cells), row
+
+
+@pytest.mark.parametrize("target", ["associated_def_store", "associated_def_no_store"])
+def test_check_reference_definitions_at_high_degree(target):
+    """The --check of the definition methods at 100:90, without the benchmark worker.
+
+    The test above leaves out "Definition w/ storage" and "Definition w/o storage",
+    which take 10-20 s each inside the worker. This runs the same worker functions
+    in-process (from clean caches, as the worker does) and checks them against the same
+    fallback reference, mixed error and default tolerance as ``--check``. The error of
+    the definition grows with the degree (about 7e-12 at 100:90).
+    """
+    import polyharmonics
+    from polyharmonics.cli import _bench_worker
+
+    function = getattr(_bench_worker, target)
+    try:
+        for n, m in ((2, -5), (100, 90)):
+            polyharmonics.clear_cache()
+            value = _bench_worker.as_number(function(n, m, 0.3))
+            assert value is not None
+            ref = engine.reference_value("associated-legendre", (n, m), (n, m, 0.3))
+            assert abs(value - ref) / max(abs(ref), 1.0) <= 1e-9, (n, m, value, ref)
+    finally:
+        polyharmonics.clear_cache()
 
 
 def test_reference_value_falls_back_to_assoc_legendre_p():

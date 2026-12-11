@@ -592,7 +592,7 @@ assert_type(hyperspherical_to_cartesian([0.1, 0.2]), NDArray[np.float64])
 """
 
 
-def test_overloads_accept_bool_flags_and_arrays(tmp_path):
+def test_overloads_accept_bool_flags_and_arrays(tmp_path, mypy_cache_dir):
     mypy_api = pytest.importorskip("mypy.api")
     from pathlib import Path
 
@@ -604,7 +604,7 @@ def test_overloads_accept_bool_flags_and_arrays(tmp_path):
             "--config-file",
             str(root / "pyproject.toml"),
             "--cache-dir",
-            str(root / ".mypy_cache"),
+            str(mypy_cache_dir),
             "--no-error-summary",
             "--hide-error-context",
             str(source),

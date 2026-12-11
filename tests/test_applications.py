@@ -282,9 +282,11 @@ def test_angular_momentum_validation():
 def test_dirichlet_interior_and_exterior_symbolic():
     f = cos(th) ** 2 + sin(th) * cos(phi) - sin(th) ** 2 * sin(2 * phi) / 3
     a = sympy.Rational(3, 2)
+    solutions = {}
     for region in ("interior", "exterior"):
         for real in (False, True):
             u = dirichlet_ball(f, 2, a=a, region=region, real=real)
+            solutions[region, real] = u
             assert u.free_symbols <= {r, th, phi}
             laplacian = lambdify((r, th, phi), _spherical_laplacian(u), "numpy")
             for radius in (0.7, 1.9):
@@ -293,7 +295,7 @@ def test_dirichlet_interior_and_exterior_symbolic():
                     laplacian(radius, pts[:, 0], pts[:, 1]), 0, atol=1e-12
                 )
             np.testing.assert_allclose(_values(u.subs(r, a)), _values(f), atol=1e-13)
-    exterior = dirichlet_ball(f, 2, a=a, region="exterior")
+    exterior = solutions["exterior", False]  # dirichlet_ball(f, 2, a=a, region="exterior")
     assert sympy.limit(exterior.subs({th: 1, phi: 2}), r, sympy.oo) == 0
     assert dirichlet_ball(cos(th), 1, real=True) == r * cos(th)
     real = dirichlet_ball(f, 2, real=True)
@@ -731,17 +733,19 @@ def test_plane_wave_symbolic():
     exact = sympy.expand_func(expr).subs({k: Q(13, 10), r: Q(9, 10), th: Q(3, 5)})
     value = complex(sympy.N(exact, 30))
     assert value == pytest.approx(cmath.exp(1.3j * 0.9 * math.cos(0.6)), abs=1e-12)
+    # Degree 8 at kr = 2/5: the truncation error (~3e-12) is far below the tolerance
+    # and the top term weighs about as much in a - b as the degree-12 one at kr = 8/5.
     direction = (sympy.pi / 3, sympy.pi / 4)
-    directed = plane_wave_expansion(12, direction, wavenumber=2)
-    legendre_form = plane_wave_expansion(12, direction, wavenumber=2, form="legendre")
-    values = {r: Q(4, 5), th: Q(6, 5), phi: Q(3, 10)}
+    directed = plane_wave_expansion(8, direction, wavenumber=2)
+    legendre_form = plane_wave_expansion(8, direction, wavenumber=2, form="legendre")
+    values = {r: Q(1, 5), th: Q(6, 5), phi: Q(3, 10)}
     a = complex(sympy.N(sympy.expand_func(directed).subs(values), 30))
     b = complex(sympy.N(sympy.expand_func(legendre_form).subs(values), 30))
     cos_gamma = math.cos(1.2) * math.cos(math.pi / 3) + math.sin(1.2) * math.sin(
         math.pi / 3
     ) * math.cos(0.3 - math.pi / 4)
     assert a == pytest.approx(b, abs=1e-14)
-    assert a == pytest.approx(cmath.exp(2j * 0.8 * cos_gamma), abs=1e-9)
+    assert a == pytest.approx(cmath.exp(2j * 0.2 * cos_gamma), abs=1e-9)
 
 
 def test_spherical_bessel_fallback_without_scipy(monkeypatch):

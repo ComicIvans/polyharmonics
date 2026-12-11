@@ -9,6 +9,7 @@ differential definition of ð and ð̄.
 
 from __future__ import annotations
 
+import inspect
 import math
 import random
 import tracemalloc
@@ -22,6 +23,14 @@ from polyharmonics.spherical_harmonics import spherical_harmonic
 from polyharmonics.spin_harmonics import eth, eth_bar, spin_weighted_harmonic
 from polyharmonics.symbols import phi as PHI
 from polyharmonics.symbols import th as TH
+
+# Most of the time of lambdify goes into writing the expression into the docstring of
+# the function it returns: skip it where sympy allows (docstring_limit, sympy >= 1.13).
+_NO_DOCSTRING = (
+    {"docstring_limit": 0}
+    if "docstring_limit" in inspect.signature(lambdify).parameters
+    else {}
+)
 
 # --- independent reference --------------------------------------------------------------
 
@@ -133,8 +142,12 @@ def test_symbolic_matches_goldberg(n):
         for m in range(-n, n + 1):
             expr = spin_weighted_harmonic(s, n, m)
             assert expr.free_symbols <= {TH, PHI}
+            # The expression evaluated in 30-digit mpmath (as in _residual_is_zero):
+            # the same values as evalf(30, subs=...), at a fraction of the cost.
+            function = lambdify((TH, PHI), expr, modules="mpmath", **_NO_DOCSTRING)
             for t, p in POINTS[1:5]:
-                value = complex(expr.evalf(30, subs={TH: t, PHI: p}))
+                with mpmath.workdps(30):
+                    value = complex(function(mpmath.mpf(t), mpmath.mpf(p)))
                 assert abs(value - library_reference(s, n, m, t, p)) < 1e-14
 
 
@@ -291,7 +304,7 @@ def test_conjugation_symmetry():
 
 def _residual_is_zero(expr, points=3, seed=0):
     """Check that a symbolic residual vanishes at random points, in 30-digit mpmath."""
-    function = lambdify((TH, PHI), expr, modules="mpmath")
+    function = lambdify((TH, PHI), expr, modules="mpmath", **_NO_DOCSTRING)
     rng = random.Random(seed)
     with mpmath.workdps(30):
         for _ in range(points):

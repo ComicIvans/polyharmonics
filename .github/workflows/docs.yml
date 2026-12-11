@@ -41,7 +41,7 @@ jobs:
       - name: Install dependencies
         run: poetry install --all-extras --with dev,docs --no-interaction
       - name: Run the examples of the documentation pages
-        run: poetry run pytest docs --doctest-glob="*.md" -p no:cacheprovider
+        run: poetry run pytest docs --doctest-glob="*.md" -p no:cacheprovider -n auto
       - name: Build the site (any warning fails)
         run: poetry run mkdocs build --strict
       - name: Upload the site

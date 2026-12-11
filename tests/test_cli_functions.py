@@ -90,9 +90,13 @@ def test_range_errors(args):
 
 
 def test_large_ranges_warn():
-    result = invoke("legendre", "0..1500", "--at", "0.5", "--format", "csv", "-q")
+    # The warning counts the degrees the ranges expand to (> 1000), not how large they
+    # are: low degrees reach the threshold without evaluating P_n up to n = 1500.
+    degrees = ",".join(["0..9"] * 101)
+    result = invoke("legendre", degrees, "--at", "0.5", "--format", "csv", "-q")
     assert result.exit_code == 0
     assert "Warning" in result.stderr
+    assert "expands to 1010 functions" in result.stderr
 
 
 # Formats.
