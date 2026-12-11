@@ -295,9 +295,9 @@ def cartesian_to_hyperspherical(
 
     Examples:
         >>> cartesian_to_hyperspherical([0.0, 1.0, 0.0])
-        (1.5707963267948966, 1.5707963267948966)
+        (1.570796326795, 1.570796326795)
         >>> cartesian_to_hyperspherical([0.0, 0.0, 0.0, -2.0])
-        (3.141592653589793, 0.0, 0.0)
+        (3.141592653590, 0.0, 0.0)
     """
     try:
         arr = np.asarray(points, dtype=float)

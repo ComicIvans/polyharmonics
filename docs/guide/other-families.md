@@ -74,13 +74,13 @@ the complex plane cut along $[-1, 1]$, which decay like $z^{-n-1}$ at infinity:
 >>> legendre_q(1)
 x*log((x + 1)/(1 - x))/2 - 1
 >>> legendre_q(1, at=0.5)
--0.7253469278329725
+-0.7253469278330
 >>> associated_legendre_q(0, 1, polar=True)
 1/sin(θ)
 >>> legendre_q(2, at=2.0, branch_cut=3)
-(0.021183793837301654+0j)
+(0.02118379383730+0j)
 >>> legendre_q(40, at=10.0, branch_cut=3).real
-1.40119948108477e-54
+1.401199481085e-54
 
 ```
 

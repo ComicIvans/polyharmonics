@@ -21,11 +21,11 @@ $\sum_m |Y_n^m|^2 = \frac{2n+1}{4\pi}$.
 >>> zonal_harmonic(2)
 5*(3*x**2/2 - 1/2)/(4*pi)
 >>> zonal_harmonic(2, at=1.0)
-0.3978873577297384
+0.3978873577297
 >>> unsold(3)
 7/(4*pi)
 >>> unsold(3, 0.7, 2.0)
-0.5570423008216337
+0.5570423008216
 >>> lhs, rhs = addition_theorem_check(3, 0.4, 1.0, 1.3, -2.0)
 >>> abs(lhs - rhs) < 1e-15
 True

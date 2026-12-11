@@ -54,7 +54,7 @@ against the local size of the function, so its zeros give no false alarms:
 
 ```python
 >>> associated_legendre(1000, 3, at=0.5, verify=1e-10)   # no warning: within 1e-10
-19244007.85102503
+19244007.85103
 
 ```
 
@@ -77,7 +77,7 @@ result is always complex:
 >>> associated_legendre(2, 1, branch_cut=3)
 3*x*sqrt(x - 1)*sqrt(x + 1)
 >>> associated_legendre(2, 1, at=1 + 1j, branch_cut=3)
-(-1.4576048152699363+6.174513081814476j)
+(-1.457604815270+6.174513081814j)
 >>> associated_legendre(2, 1, at=[2.0, 3.0], branch_cut=3, normalization="orthonormal")
 array([ 6.70820393+0.j, 16.43167673+0.j])
 >>> import mpmath

@@ -44,7 +44,7 @@ angles $\theta$ (also `theta=`) and $\varphi$, which broadcast against each othe
 >>> legendre(2, at=[0.0, 0.5, 1.0])
 array([-0.5  , -0.125,  1.   ])
 >>> associated_legendre(2, 1, polar=True, at=np.pi / 3)
-1.2990381056766582
+1.299038105677
 >>> spherical_harmonic(2, 1, th=np.pi / 3, phi=np.pi / 4)
 (0.236543673939+0.236543673939j)
 >>> theta = np.linspace(0, np.pi, 5)[:, None]

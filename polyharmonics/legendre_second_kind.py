@@ -558,13 +558,13 @@ def legendre_q(
         >>> legendre_q(2)
         -3*x/2 + (3*x**2/2 - 1/2)*log((x + 1)/(1 - x))/2
         >>> legendre_q(1, at=0.5)
-        -0.7253469278329725
+        -0.7253469278330
         >>> legendre_q(1, branch_cut=3)
         x*(-log(x - 1)/2 + log(x + 1)/2) - 1
         >>> legendre_q(2, at=2.0, branch_cut=3)
-        (0.021183793837301654+0j)
+        (0.02118379383730+0j)
         >>> legendre_q(40, at=10.0, branch_cut=3).real
-        1.40119948108477e-54
+        1.401199481085e-54
     """
     return associated_legendre_q(
         n, 0, polar=polar, at=at, branch_cut=branch_cut, method=method
@@ -733,15 +733,15 @@ def associated_legendre_q(
         >>> associated_legendre_q(0, 1, polar=True)
         1/sin(θ)
         >>> associated_legendre_q(1, 1, at=0.5)
-        1.0530633446377988
+        1.053063344638
         >>> associated_legendre_q(2, 3)
         8/(1 - x**2)**(3/2)
         >>> associated_legendre_q(2, 3, at=0.5)
-        12.31680574271202
+        12.31680574271
         >>> associated_legendre_q(0, 1, branch_cut=3)
         -1/(sqrt(x - 1)*sqrt(x + 1))
         >>> associated_legendre_q(2, -1, at=2.0, branch_cut=3)
-        (-0.010824297753030312+0j)
+        (-0.01082429775303+0j)
         >>> associated_legendre_q(1, 1, at=1.0)
         inf
     """

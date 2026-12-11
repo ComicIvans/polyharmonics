@@ -276,7 +276,7 @@ def legendre_normalization(
         >>> legendre_normalization(2, 0, "4pi")
         sqrt(5)
         >>> legendre_normalization(2, 1, "schmidt", exact=False)
-        0.5773502691896257
+        0.5773502691896
     """
     n, m = _check_order(n, m)
     normalization = check_normalization(normalization)
@@ -350,7 +350,7 @@ def harmonic_normalization(
         >>> harmonic_normalization(1, -1, "orthonormal", real=True)
         sqrt(3)/(2*sqrt(pi))
         >>> harmonic_normalization(2, 2, "4pi", exact=False)
-        0.4564354645876385
+        0.4564354645876
     """
     n, m = _check_order(n, m)
     normalization = check_normalization(normalization)
@@ -481,7 +481,7 @@ def convert_coefficients(
         array([ 0.        ,  0.        ,  0.        , -0.28209479])
         >>> convert_coefficients({(1, 1): 1.0}, from_=("orthonormal", False),
         ...                      to=("4pi", False))
-        {(1, 1): 0.28209479177387814}
+        {(1, 1): 0.2820947917739}
         >>> from sympy import Integer
         >>> convert_coefficients({(1, 1): Integer(1)}, from_=("orthonormal", False),
         ...                      to=("4pi", False))

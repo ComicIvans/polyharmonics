@@ -61,7 +61,7 @@ True
 >>> spin_weighted_harmonic(-2, 2, 2)
 sqrt(5)*(cos(θ) + 1)**2*exp(2*I*φ)/(8*sqrt(pi))
 >>> spin_weighted_harmonic(-2, 2, 2, th=0.0, phi=0.0)
-(0.6307831305050401+0j)
+(0.6307831305050+0j)
 >>> from sympy import sqrt
 >>> Y = spin_weighted_harmonic(0, 1, 0)
 >>> simplify(eth(Y, 0) - sqrt(2) * spin_weighted_harmonic(1, 1, 0))

@@ -35,12 +35,12 @@ Every object has:
 >>> Q
 AssociatedLegendreP(2, 1, csphase=False, normalization='unnormalized')
 >>> Q(0.5, diff_n=1, wrt="x")
-(1.299038105676658, 1.7320508075688774)
+(1.299038105677, 1.732050807569)
 >>> S = SphericalHarmonic(1, -1, real=True)
 >>> S.expr
 sqrt(3)*sin(θ)*sin(φ)/(2*sqrt(pi))
 >>> S(theta=1.0, phi=0.5)
-0.1971133348610064
+0.1971133348610
 
 ```
 

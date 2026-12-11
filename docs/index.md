@@ -26,7 +26,7 @@ and source code, plots, a self-check, and a command line interface.
 >>> spherical_harmonic(1, 1)
 sqrt(6)*exp(I*φ)*sin(θ)/(4*sqrt(pi))
 >>> legendre(100, at=0.5)
--0.0605180259618612
+-0.06051802596186
 
 ```
 

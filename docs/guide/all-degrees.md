@@ -68,7 +68,7 @@ in $O(L N)$ memory:
 
 ```python
 >>> synthesize({(0, 0): 1.0, (1, 0): 0.5}, th=0.3, phi=1.0, real=True)
-0.515484695923522
+0.5154846959235
 
 ```
 
@@ -119,7 +119,7 @@ so both components are finite and exact at the poles:
 ```python
 >>> from polyharmonics import surface_gradient
 >>> surface_gradient(1, 1, th=0.0, phi=0.0)
-((0.34549414947133544+0j), 0.3454941494713355j)
+((0.3454941494713+0j), 0.3454941494713j)
 
 ```
 

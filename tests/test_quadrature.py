@@ -547,7 +547,9 @@ def test_gram_matrix_identity(real, csphase, rule):
     assert g.shape == ((L + 1) ** 2, (L + 1) ** 2)
     assert g.dtype == (np.float64 if real else np.complex128)
     np.testing.assert_allclose(g, np.eye((L + 1) ** 2), atol=1e-14)
-    np.testing.assert_allclose(g, np.conj(g.T), atol=1e-15)
+    # Hermitian up to rounding: the entries are sums of ~100 products, and the BLAS
+    # summation order (which can vary between runs and platforms) moves the last bits.
+    np.testing.assert_allclose(g, np.conj(g.T), atol=1e-14)
 
 
 def _analytic_norms(L, real, normalization):

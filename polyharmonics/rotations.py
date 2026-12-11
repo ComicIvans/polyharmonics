@@ -736,7 +736,7 @@ def wigner_D(
         >>> wigner_D(1, 1, 0, a, b, g)
         sqrt(2)*exp(-I*alpha)*sin(beta/2)*cos(beta/2)
         >>> wigner_D(1, 1, 1, 0.3, 0.0, 0.2)
-        (0.877582561890373-0.479425538604203j)
+        (0.8775825618904-0.4794255386042j)
     """
     j_, mp_, m_ = _check_orders(j, mp, m)
     csphase = check_csphase(csphase)

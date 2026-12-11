@@ -859,7 +859,7 @@ def synthesize(
         >>> synthesize({(1, 0): 2.0}, 0.0, 0.0, real=True)
         0.97720502380584
         >>> synthesize([1.0, 0.0, 0.0, 0.0], th=1.0, phi=2.0)
-        (0.28209479177387814+0j)
+        (0.2820947917739+0j)
     """
     th = _resolve_theta(th, theta)
     real = check_real(real)

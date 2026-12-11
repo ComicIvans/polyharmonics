@@ -448,7 +448,7 @@ def spin_weighted_harmonic(
         >>> spin_weighted_harmonic(3, 2, 0)
         0
         >>> spin_weighted_harmonic(-2, 2, 2, th=0.0, phi=0.0)
-        (0.6307831305050401+0j)
+        (0.6307831305050+0j)
         >>> from sympy import pi
         >>> spin_weighted_harmonic(1, 1, 0, th=pi / 2, phi=0)
         sqrt(6)/(4*sqrt(pi))

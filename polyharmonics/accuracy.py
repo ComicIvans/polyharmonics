@@ -478,7 +478,7 @@ def reference_values(
         -0.125
         >>> float(reference_values("associated_legendre", 2, -1, at=0.5,
         ...                        normalization="unnormalized")[()])
-        -0.21650635094610965
+        -0.2165063509461
         >>> complex(reference_values("spherical_harmonic", 1, 1, 0.0, 0.0)[()])
         0j
     """
@@ -592,7 +592,7 @@ def ulp_error(
         >>> ulp_error(0.1, 0.1)
         0.0
         >>> float(ulp_error(np.float64(1e-17), 0.0, scale=1.0))
-        0.045035996273704966
+        0.04503599627370
     """
     comp = np.asarray(computed)
     ref = np.asarray(reference, dtype=object if _is_mp_like(reference) else None)

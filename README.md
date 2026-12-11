@@ -127,7 +127,7 @@ SymPy numbers, or object arrays of them.
 >>> legendre(3, at=0.5)
 -0.4375
 >>> legendre(100, at=0.5)
--0.0605180259618612
+-0.06051802596186
 >>> legendre(2, at=[0.0, 0.5, 1.0])
 array([-0.5  , -0.125,  1.   ])
 >>> associated_legendre(2, 1, at=[-0.5, 0.5])
@@ -139,7 +139,7 @@ With `polar=True`, `at` is the polar angle θ in radians (`x = cos θ`):
 
 ```python
 >>> associated_legendre(2, 1, polar=True, at=np.pi / 3)
-1.2990381056766582
+1.299038105677
 >>> spherical_harmonic(2, 1, th=np.pi / 3, phi=np.pi / 4)
 (0.236543673939+0.236543673939j)
 
@@ -370,7 +370,7 @@ sqrt(15)*sin(θ)**2*sin(2*φ)/(4*sqrt(pi))
 >>> real_spherical_harmonic(2, 1, normalization="4pi")
 sqrt(15)*sin(θ)*cos(θ)*cos(φ)
 >>> real_spherical_harmonic(1, 1, th=1.0, phi=0.5)
-0.3608135392488673
+0.3608135392489
 
 ```
 
@@ -436,7 +436,7 @@ degree, so it only needs O(L N) memory:
 
 ```python
 >>> synthesize({(0, 0): 1.0, (1, 0): 0.5}, th=0.3, phi=1.0, real=True)
-0.515484695923522
+0.5154846959235
 
 ```
 
@@ -470,7 +470,7 @@ the opposite of the usual one), which never divides by `sin θ` and is exact at 
 >>> associated_legendre(3, 0, at=0.5, diff_n=1, wrt="x")
 (-0.4375, 0.375)
 >>> spherical_harmonic(2, 1, th=0.0, phi=0.0, diff_n=1)
-(0j, (0.7725484040463789+0j))
+(0j, (0.7725484040464+0j))
 
 ```
 
@@ -485,7 +485,7 @@ the poles:
 ```python
 >>> from polyharmonics import surface_gradient
 >>> surface_gradient(1, 1, th=0.0, phi=0.0)
-((0.34549414947133544+0j), 0.3454941494713355j)
+((0.3454941494713+0j), 0.3454941494713j)
 
 ```
 
@@ -523,7 +523,7 @@ give no false alarms.
 >>> spherical_harmonic(2, 1, pi / 3, pi / 4, backend="sympy")
 3*sqrt(10)*exp(I*pi/4)/(16*sqrt(pi))
 >>> associated_legendre(1000, 3, at=0.5, verify=1e-10)   # no warning: within 1e-10
-19244007.85102503
+19244007.85103
 
 ```
 
@@ -543,7 +543,7 @@ not available.
 >>> associated_legendre(2, 1, branch_cut=3)
 3*x*sqrt(x - 1)*sqrt(x + 1)
 >>> associated_legendre(2, 1, at=1 + 1j, branch_cut=3)
-(-1.4576048152699363+6.174513081814476j)
+(-1.457604815270+6.174513081814j)
 >>> associated_legendre(2, 1, at=[2.0, 3.0], branch_cut=3, normalization="orthonormal")
 array([ 6.70820393+0.j, 16.43167673+0.j])
 

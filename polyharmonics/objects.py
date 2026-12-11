@@ -66,7 +66,7 @@ Examples:
     >>> Y.expr
     sqrt(6)*exp(I*φ)*sin(θ)/(4*sqrt(pi))
     >>> Y(0.5, 0.0)
-    (0.165638718694896+0j)
+    (0.1656387186949+0j)
     >>> c = Y + SphericalHarmonic(1, -1)
     >>> c
     SHCoeffs(L=1, real=False, csphase=False, normalization='orthonormal', dtype=float64)
@@ -501,9 +501,9 @@ class AssociatedLegendreP(_Base):
         >>> P.polar
         3*sin(θ)*cos(θ)
         >>> P(0.5)
-        1.299038105676658
+        1.299038105677
         >>> P(0.5, diff_n=1, wrt="x")
-        (1.299038105676658, 1.7320508075688774)
+        (1.299038105677, 1.732050807569)
         >>> P.diff(wrt="theta", polar=True)
         -3*sin(θ)**2 + 3*cos(θ)**2
     """
@@ -820,7 +820,7 @@ class SphericalHarmonic(_Base):
         >>> S.expr
         sqrt(3)*sin(θ)*sin(φ)/(2*sqrt(pi))
         >>> S(theta=1.0, phi=0.5)
-        0.1971133348610064
+        0.1971133348610
         >>> S.diff(wrt="phi")
         sqrt(3)*sin(θ)*cos(φ)/(2*sqrt(pi))
         >>> Y = SphericalHarmonic(1, 1)

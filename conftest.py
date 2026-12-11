@@ -33,6 +33,26 @@ def _restore_mpmath_precision():
     mpmath.mp.prec = prec
 
 
+@pytest.fixture(autouse=True)
+def _reseed_module_rng(request):
+    """Reseed a test module's shared ``RNG`` from the test's id before every test.
+
+    Many test files draw their random points from one module-level generator. The values
+    a test gets then depend on which tests ran before it in the same process, which with
+    pytest-xdist changes from run to run. A seed derived from the test id gives every test
+    the same points whatever the order or the distribution among the workers.
+    """
+    module = getattr(request, "module", None)
+    rng = getattr(module, "RNG", None)
+    if rng is not None and type(rng).__name__ == "Generator":
+        import zlib
+
+        import numpy as np
+
+        module.RNG = np.random.default_rng(zlib.crc32(request.node.nodeid.encode()))
+    yield
+
+
 @pytest.fixture
 def mypy_cache_dir() -> Path:
     """mypy's cache directory for the tests that type-check a snippet with mypy.

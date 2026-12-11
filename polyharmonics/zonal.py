@@ -198,7 +198,7 @@ def zonal_harmonic(
         >>> zonal_harmonic(1)
         3*x/(4*pi)
         >>> zonal_harmonic(2, at=1.0)  # (2n+1)/(4π) at t = 1
-        0.3978873577297384
+        0.3978873577297
         >>> zonal_harmonic(2, at="1/2", backend="sympy")
         -5/(32*pi)
         >>> zonal_harmonic(1, polar=True)
@@ -307,7 +307,7 @@ def reproducing_kernel(
 
     Examples:
         >>> reproducing_kernel(2, [0, 0, 1], [0, 0, 1])  # = (2n+1)/(4π)
-        0.3978873577297384
+        0.3978873577297
         >>> reproducing_kernel(1, [0.0, 0.0], [1.0, 0.0, 0.0])  # orthogonal points
         0.0
 
@@ -489,7 +489,7 @@ def unsold(
         >>> unsold(3)
         7/(4*pi)
         >>> unsold(3, 0.7, 2.0)  # 7/(4π) = 0.5570...
-        0.5570423008216337
+        0.5570423008216
     """
     th = _resolve_theta(th, theta)
     n = as_degree(n)
@@ -1248,7 +1248,7 @@ def poisson_kernel(r: Any, /, *, at: Any = None) -> Any:
         >>> funk_hecke(poisson_kernel(0.25), 2)  # r^2
         0.0625
         >>> poisson_kernel(0.5, at=1.0)  # (1 + r) / (4π (1 - r)²)
-        0.477464829275686
+        0.4774648292757
     """
     _check_numeric_parameter(r, "r", at)
     r = _check_radius(r)

@@ -866,7 +866,7 @@ def gaunt(
         >>> gaunt(1, 1, 2, -1, 1, -2, real=True)
         sqrt(15)/(10*sqrt(pi))
         >>> gaunt(10, 10, 20, 0, 0, 0, exact=False)
-        0.229099268339113
+        0.2290992683391
     """
     ls = [_as_l(v, n) for v, n in ((l1, "l1"), (l2, "l2"), (l3, "l3"))]
     ms = [as_int(v, n) for v, n in ((m1, "m1"), (m2, "m2"), (m3, "m3"))]

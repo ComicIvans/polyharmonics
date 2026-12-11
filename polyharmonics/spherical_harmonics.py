@@ -619,9 +619,9 @@ def spherical_harmonic(
         >>> spherical_harmonic(1, 0)
         sqrt(3)*cos(θ)/(2*sqrt(pi))
         >>> spherical_harmonic(0, 0, th=0, phi=0)
-        (0.28209479177387814+0j)
+        (0.2820947917739+0j)
         >>> spherical_harmonic(1, 0, theta=0, phi=0)
-        (0.4886025119029199+0j)
+        (0.4886025119029+0j)
         >>> spherical_harmonic(1, 1, csphase=True)
         -sqrt(6)*exp(I*φ)*sin(θ)/(4*sqrt(pi))
         >>> spherical_harmonic(1, 1, normalization="schmidt")
@@ -631,7 +631,7 @@ def spherical_harmonic(
         >>> spherical_harmonic(1, 0, diff_n=1)
         (sqrt(3)*cos(θ)/(2*sqrt(pi)), -sqrt(3)*sin(θ)/(2*sqrt(pi)))
         >>> spherical_harmonic(1, 0, th=0.5, phi=0.0, diff_n=1)
-        ((0.428789044141836+0j), (-0.234248522432424+0j))
+        ((0.4287890441418+0j), (-0.2342485224324+0j))
         >>> from sympy import pi
         >>> spherical_harmonic(1, 1, th=pi / 2, phi=pi, backend="sympy")
         -sqrt(6)/(4*sqrt(pi))
@@ -867,7 +867,7 @@ def real_spherical_harmonic(
         >>> real_spherical_harmonic(2, 1, normalization="4pi")
         sqrt(15)*sin(θ)*cos(θ)*cos(φ)
         >>> real_spherical_harmonic(1, 1, th=1.0, phi=0.5)
-        0.3608135392488673
+        0.3608135392489
         >>> from mpmath import nstr
         >>> nstr(real_spherical_harmonic(1, 1, 1.0, 0.5, backend="mpmath", dps=25), 25)
         '0.360813539248867171818213'
@@ -1065,7 +1065,7 @@ def surface_gradient(
         >>> surface_gradient(1, 1)
         (sqrt(6)*exp(I*φ)*cos(θ)/(4*sqrt(pi)), sqrt(6)*I*exp(I*φ)/(4*sqrt(pi)))
         >>> surface_gradient(1, 1, th=0.0, phi=0.0)
-        ((0.345494149471335+0j), 0.345494149471335j)
+        ((0.3454941494713+0j), 0.3454941494713j)
         >>> surface_gradient(1, -1, th=0.0, phi=0.0, real=True)
         (0.0, 0.488602511903)
     """

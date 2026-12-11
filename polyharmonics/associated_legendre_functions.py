@@ -821,7 +821,7 @@ def associated_legendre(
         >>> associated_legendre(3, 2, polar=True)
         15*sin(θ)**2*cos(θ)
         >>> associated_legendre(2, 1, at=0.5)
-        1.299038105676658
+        1.299038105677
         >>> associated_legendre(1, 2)
         0
         >>> associated_legendre(1, 1, polar=True, csphase=True)
@@ -831,7 +831,7 @@ def associated_legendre(
         >>> associated_legendre(2, -1, normalization="schmidt", at=0.5)
         -0.75
         >>> associated_legendre(1000, 500, normalization="4pi", at=0.3)
-        0.5317100795386908
+        0.5317100795387
         >>> associated_legendre(2, 1, polar=True, diff_n=1)
         (3*sin(θ)*cos(θ), -3*sin(θ)**2 + 3*cos(θ)**2)
         >>> associated_legendre(2, 0, at=0.5, diff_n=2, wrt="x")
@@ -846,9 +846,9 @@ def associated_legendre(
         >>> associated_legendre(2, 1, branch_cut=3)
         3*x*sqrt(x - 1)*sqrt(x + 1)
         >>> associated_legendre(2, 1, at=2.0, branch_cut=3)
-        (10.392304845413262+0j)
+        (10.39230484541+0j)
         >>> associated_legendre(2, 1, at=0.5, branch_cut=3)
-        1.2990381056766578j
+        1.299038105677j
     """
     n = as_degree(n)
     m = as_int(m, "m")

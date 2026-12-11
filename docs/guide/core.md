@@ -82,7 +82,7 @@ sqrt(6)*exp(I*φ)*sin(θ)/(4*sqrt(pi))
 >>> spherical_harmonic(1, -1)
 -sqrt(6)*exp(-I*φ)*sin(θ)/(4*sqrt(pi))
 >>> spherical_harmonic(2, 1, 1.0, 0.5)
-(0.30824046493473833+0.16839253346445512j)
+(0.3082404649347+0.1683925334645j)
 >>> spherical_harmonic(2, 1, theta=1.0, phi=0.5) == spherical_harmonic(2, 1, 1.0, 0.5)
 True
 
@@ -118,7 +118,7 @@ sqrt(3)*sin(θ)*sin(φ)/(2*sqrt(pi))
 >>> real_spherical_harmonic(2, -2)
 sqrt(15)*sin(θ)**2*sin(2*φ)/(4*sqrt(pi))
 >>> real_spherical_harmonic(1, 1, th=1.0, phi=0.5)
-0.3608135392488673
+0.3608135392489
 
 ```
 
