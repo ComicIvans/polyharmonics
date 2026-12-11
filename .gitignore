@@ -624,3 +624,6 @@ MigrationBackup/
 .ruff_cache/
 # Project plugins installed by Poetry ([tool.poetry.requires-plugins])
 .poetry/
+
+# pytest JUnit report written on CI
+junit.xml

@@ -72,7 +72,11 @@ jobs:
         run: poetry install --all-extras --with dev --no-interaction
       # In parallel with pytest-xdist (one worker per CPU); pytest-cov combines the data.
       - name: Run tests and doctests with coverage
-        run: poetry run pytest -n auto --cov --cov-report=term-missing --cov-report=xml
+        run: poetry run pytest -n auto --cov --cov-report=term-missing --cov-report=xml --junitxml=junit.xml
+      # The failing tests as error annotations, readable on the run page and the public API.
+      - name: Report the failing tests
+        if: failure()
+        run: python .github/scripts/junit_annotations.py junit.xml
       - name: Upload coverage report
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
         uses: actions/upload-artifact@v7
@@ -120,4 +124,7 @@ jobs:
           full/bin/polyharmonics --help
           full/bin/polyharmonics legendre 3
       - name: Run the tests with the freshly resolved dependencies
-        run: full/bin/python -m pytest -p no:cacheprovider -n auto
+        run: full/bin/python -m pytest -p no:cacheprovider -n auto --junitxml=junit.xml
+      - name: Report the failing tests
+        if: failure()
+        run: python3 .github/scripts/junit_annotations.py junit.xml
