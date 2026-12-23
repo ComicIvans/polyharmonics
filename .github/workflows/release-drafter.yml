@@ -16,6 +16,6 @@ jobs:
       pull-requests: read
     steps:
       # Drafts the next release notes as pull requests are merged into main.
-      - uses: release-drafter/release-drafter@v7
+      - uses: release-drafter/release-drafter@v8
         with:
           publish: false
